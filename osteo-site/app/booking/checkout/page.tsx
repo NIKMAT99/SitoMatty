@@ -1,53 +1,61 @@
 "use client";
 
-import { useState, Suspense } from "react";
-import { useSearchParams } from "next/navigation"; // Serve per leggere l'URL
+import { useEffect, useState } from "react";
+import { useSearchParams, useRouter } from "next/navigation";
+import { supabase } from "@/lib/supabase";
+import { format, parse } from "date-fns";
+import { it } from "date-fns/locale";
+import { ArrowLeft, Calendar, Clock, CheckCircle2, Send, ShieldCheck, Mail } from "lucide-react";
 import Link from "next/link";
-import { CreditCard, Gift, ShieldCheck, ArrowLeft, CheckCircle, Loader2 } from "lucide-react";
-import { supabase } from "@/lib/supabase"; // Importiamo il nostro client
 
-// Componente interno che usa useSearchParams
-function CheckoutForm() {
+export default function CheckoutPage() {
     const searchParams = useSearchParams();
-    const durationParam = searchParams.get("duration") || "60";
+    const router = useRouter();
+
     const dateParam = searchParams.get("date");
     const timeParam = searchParams.get("time");
+    const serviceName = searchParams.get("service");
+    const price = searchParams.get("price");
+    const duration = searchParams.get("duration");
 
-    // 1. RECUPERA SERVIZIO E PREZZO DINAMICI
-    const serviceName = searchParams.get("service") || "Trattamento Standard";
-    const servicePriceRaw = searchParams.get("price") || "70";
-    const basePrice = parseInt(servicePriceRaw); // Converte "60" in numero 60
-
-    const [isProcessing, setIsProcessing] = useState(false);
-    const [isSuccess, setIsSuccess] = useState(false);
+    const [user, setUser] = useState<any>(null);
+    const [loading, setLoading] = useState(false);
+    const [success, setSuccess] = useState(false);
     const [errorMsg, setErrorMsg] = useState("");
 
-    const [giftCode, setGiftCode] = useState("");
-    const [discount, setDiscount] = useState(0);
+    // Dati utente (se non loggato o vuole cambiarli)
+    const [formData, setFormData] = useState({
+        name: "",
+        phone: "",
+        notes: ""
+    });
 
-    const total = basePrice - discount;
+    useEffect(() => {
+        async function getUser() {
+            const { data: { user } } = await supabase.auth.getUser();
+            if (user) {
+                setUser(user);
+                // Pre-compila se possibile
+                setFormData(prev => ({ ...prev, name: user.user_metadata?.full_name || user.email?.split('@')[0] || "" }));
+            }
+        }
+        getUser();
+    }, []);
 
-    const handleApplyGift = () => {
-        if (giftCode.toUpperCase() === "BENVENUTO") setDiscount(10);
-        else setDiscount(0);
-    };
-
-    const handlePayment = async (e: React.FormEvent) => {
+    // --- LOGICA DI CONFERMA (SENZA PAGAMENTO) ---
+    const handleConfirm = async (e: React.FormEvent) => {
         e.preventDefault();
-        setIsProcessing(true);
+        setLoading(true);
         setErrorMsg("");
 
-        // 1. Check Login
-        const { data: { user } } = await supabase.auth.getUser();
         if (!user) {
-            setErrorMsg("Devi aver effettuato il login per confermare.");
-            setIsProcessing(false);
+            setErrorMsg("Per favore effettua il login per confermare.");
+            setLoading(false);
             return;
         }
 
-        // --- NUOVO STEP DI SICUREZZA ---
-        // 2. Controllo finale: lo slot è ANCORA libero?
-        const { data: existingBooking } = await supabase
+        // 1. Controllo sicurezza (doppio check se slot è libero)
+        const { data: existing } = await supabase
             .from('bookings')
             .select('*')
             .eq('date', dateParam)
@@ -55,199 +63,209 @@ function CheckoutForm() {
             .neq('status', 'cancellato')
             .single();
 
-        if (existingBooking) {
-            setErrorMsg("Ci dispiace, questo orario è stato appena prenotato. Scegline un altro.");
-            setIsProcessing(false);
+        if (existing) {
+            setErrorMsg("Ops! Qualcuno ha appena prenotato questo orario. Torna indietro e scegline un altro.");
+            setLoading(false);
             return;
         }
-        // --------------------------------
 
-        // 3. Se è libero, procedi con l'inserimento (come prima)
-        const { error: bookingError } = await supabase.from('bookings').insert({
+        // 2. Inserimento Prenotazione (Status: PENDING)
+        const { error } = await supabase.from('bookings').insert({
             date: dateParam,
             time: timeParam,
-            duration: parseInt(durationParam),
+            duration: parseInt(duration || "60"),
             service: serviceName,
-            user_name: user.email?.split('@')[0],
+            price: price, // Salviamo il prezzo anche se non pagato ora
             user_email: user.email,
-            notes: `Pagato €${total} (Prezzo base: €${basePrice})`,
-            status: 'confermato'
+            user_name: formData.name, // Nome inserito nel form
+            notes: formData.notes,
+            phone: formData.phone,    // Aggiungi colonna 'phone' su Supabase se vuoi salvarlo
+            status: 'pending'         // <--- FONDAMENTALE: In attesa di conferma
         });
 
-        if (bookingError) {
-            console.error(bookingError);
-            setErrorMsg("Errore database.");
-            setIsProcessing(false);
+        if (error) {
+            setErrorMsg("Errore nel salvataggio. Riprova.");
+            setLoading(false);
         } else {
-            setTimeout(() => {
-                setIsProcessing(false);
-                setIsSuccess(true);
-            }, 1500);
+            // QUI PARTIREBBE LA MAIL (Simulazione)
+            // In un'app reale, qui chiameresti: await fetch('/api/send-email', ...)
+            setSuccess(true);
+            setLoading(false);
         }
     };
 
-    if (isSuccess) {
+    // --- SCHERMATA DI SUCCESSO ---
+    if (success) {
         return (
-            <div className="min-h-screen flex items-center justify-center bg-neutral-50 p-4">
-                <div className="max-w-md w-full bg-white p-8 rounded-2xl shadow-xl text-center border border-neutral-200">
-                    <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-6">
-                        <CheckCircle className="w-8 h-8 text-green-600" />
+            <div className="min-h-screen bg-stone-50 flex items-center justify-center p-4">
+                <div className="bg-white p-8 rounded-3xl shadow-xl max-w-md w-full text-center space-y-6 animate-in zoom-in duration-300">
+                    <div className="w-20 h-20 bg-green-100 rounded-full flex items-center justify-center mx-auto">
+                        <Send className="w-10 h-10 text-green-600" />
                     </div>
-                    <h2 className="text-2xl font-bold text-secondary mb-2">Prenotazione Salvata!</h2>
-                    <p className="text-neutral-600 mb-8">
-                        I dati sono stati salvati correttamente nel database Supabase.
+                    <h1 className="text-2xl font-heading font-bold text-secondary">Richiesta Inviata!</h1>
+                    <p className="text-neutral-600">
+                        Abbiamo inviato la tua richiesta all'osteopata.
+                        <br/><br/>
+                        Riceverai una <strong>email di conferma</strong> non appena l'appuntamento sarà accettato.
                     </p>
-                    <Link
-                        href="/dashboard"
-                        className="block w-full bg-primary text-white font-bold py-3 rounded-xl hover:bg-primary-hover transition"
-                    >
-                        Vai alla tua Dashboard
-                    </Link>
+                    <div className="pt-4">
+                        <Link href="/dashboard" className="block w-full bg-[#546E5F] text-white py-3 rounded-xl font-bold hover:bg-[#455a4e] transition">
+                            Vai alla Dashboard
+                        </Link>
+                    </div>
                 </div>
             </div>
         );
     }
 
+    // --- CONTROLLO LOGIN ---
+    if (!user && !loading) {
+        return (
+            <div className="min-h-screen bg-stone-50 flex flex-col items-center justify-center p-4 text-center">
+                <ShieldCheck className="w-12 h-12 text-[#546E5F] mb-4" />
+                <h2 className="text-xl font-bold text-secondary mb-2">Login Richiesto</h2>
+                <p className="text-neutral-600 mb-6 max-w-xs">Per inviare la richiesta devi essere registrato, così potrai gestire i tuoi appuntamenti.</p>
+                <Link href="/login" className="bg-[#546E5F] text-white px-8 py-3 rounded-full font-bold shadow-lg">
+                    Accedi o Registrati
+                </Link>
+                <Link href="/booking" className="mt-6 text-sm text-neutral-500 hover:underline">Torna indietro</Link>
+            </div>
+        );
+    }
+
+    // --- FORM PRINCIPALE ---
+    const formattedDate = dateParam ? format(parse(dateParam, "yyyy-MM-dd", new Date()), "d MMMM yyyy", { locale: it }) : "";
+
     return (
-        <div className="max-w-5xl mx-auto">
-            <Link href="/booking" className="inline-flex items-center text-sm text-neutral-500 hover:text-secondary mb-8 transition">
-                <ArrowLeft className="w-4 h-4 mr-2" />
-                Torna alla scelta data
-            </Link>
+        <div className="min-h-screen bg-stone-50 py-8 px-4 md:px-8">
+            <div className="max-w-4xl mx-auto">
+                <Link href="/booking" className="inline-flex items-center text-sm text-neutral-500 hover:text-secondary mb-6 transition">
+                    <ArrowLeft className="w-4 h-4 mr-2" />
+                    Torna al Calendario
+                </Link>
 
-            <h1 className="text-3xl font-bold text-secondary mb-8">Riepilogo e Pagamento</h1>
+                <h1 className="text-3xl font-heading font-bold text-secondary mb-8">Riepilogo e Conferma</h1>
 
-            {errorMsg && (
-                <div className="bg-red-50 text-red-600 p-4 rounded-xl mb-6 border border-red-100">
-                    {errorMsg}
-                </div>
-            )}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
 
-            <div className="grid lg:grid-cols-3 gap-8">
-                {/* COLONNA SINISTRA: Form Carta */}
-                <div className="lg:col-span-2 space-y-6">
-                    <div className="bg-white p-6 rounded-2xl shadow-sm border border-neutral-200">
-                        <h2 className="text-lg font-semibold text-secondary mb-6 flex items-center gap-2">
-                            <CreditCard className="w-5 h-5 text-primary" />
-                            Dati di Pagamento
-                        </h2>
-
-                        <form onSubmit={handlePayment} className="space-y-4">
-                            <div>
-                                <label className="block text-sm font-medium text-neutral-700 mb-1">Intestatario Carta</label>
-                                <input type="text" placeholder="Mario Rossi" className="w-full p-3 rounded-lg border border-neutral-200 outline-none bg-neutral-50" required />
-                            </div>
-                            <div>
-                                <label className="block text-sm font-medium text-neutral-700 mb-1">Numero Carta</label>
-                                <input type="text" placeholder="0000 0000 0000 0000" className="w-full p-3 rounded-lg border border-neutral-200 outline-none bg-neutral-50" required />
-                            </div>
-                            <div className="grid grid-cols-2 gap-4">
+                    {/* COLONNA SX: Dettagli Utente */}
+                    <div className="space-y-6">
+                        <div className="bg-white p-6 rounded-3xl shadow-sm border border-neutral-200">
+                            <h2 className="font-bold text-lg text-secondary mb-4 flex items-center gap-2">
+                                <ShieldCheck className="w-5 h-5 text-[#546E5F]" />
+                                I tuoi Dati
+                            </h2>
+                            <form id="confirm-form" onSubmit={handleConfirm} className="space-y-4">
                                 <div>
-                                    <label className="block text-sm font-medium text-neutral-700 mb-1">Scadenza</label>
-                                    <input type="text" placeholder="MM/YY" className="w-full p-3 rounded-lg border border-neutral-200 outline-none bg-neutral-50" required />
+                                    <label className="block text-xs font-bold text-neutral-500 uppercase mb-1">Nome e Cognome</label>
+                                    <input
+                                        type="text"
+                                        required
+                                        value={formData.name}
+                                        onChange={(e) => setFormData({...formData, name: e.target.value})}
+                                        className="w-full bg-stone-50 border border-neutral-200 rounded-xl p-3 focus:ring-[#546E5F] focus:border-[#546E5F] outline-none"
+                                        placeholder="Mario Rossi"
+                                    />
                                 </div>
                                 <div>
-                                    <label className="block text-sm font-medium text-neutral-700 mb-1">CVC</label>
-                                    <input type="text" placeholder="123" className="w-full p-3 rounded-lg border border-neutral-200 outline-none bg-neutral-50" required />
+                                    <label className="block text-xs font-bold text-neutral-500 uppercase mb-1">Email (Account)</label>
+                                    <input
+                                        type="email"
+                                        disabled
+                                        value={user?.email || ""}
+                                        className="w-full bg-stone-100 text-neutral-500 border border-neutral-200 rounded-xl p-3 cursor-not-allowed"
+                                    />
+                                </div>
+                                <div>
+                                    <label className="block text-xs font-bold text-neutral-500 uppercase mb-1">Telefono (Opzionale)</label>
+                                    <input
+                                        type="tel"
+                                        value={formData.phone}
+                                        onChange={(e) => setFormData({...formData, phone: e.target.value})}
+                                        className="w-full bg-stone-50 border border-neutral-200 rounded-xl p-3 focus:ring-[#546E5F] focus:border-[#546E5F] outline-none"
+                                        placeholder="+39 333 1234567"
+                                    />
+                                </div>
+                                <div>
+                                    <label className="block text-xs font-bold text-neutral-500 uppercase mb-1">Note per l'osteopata</label>
+                                    <textarea
+                                        value={formData.notes}
+                                        onChange={(e) => setFormData({...formData, notes: e.target.value})}
+                                        className="w-full bg-stone-50 border border-neutral-200 rounded-xl p-3 h-24 resize-none focus:ring-[#546E5F] focus:border-[#546E5F] outline-none"
+                                        placeholder="Ho mal di schiena da 3 giorni..."
+                                    ></textarea>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+
+                    {/* COLONNA DX: Card Riepilogo */}
+                    <div className="space-y-6">
+                        <div className="bg-white p-8 rounded-3xl shadow-lg border border-[#EAE5D9] relative overflow-hidden">
+                            <div className="absolute top-0 left-0 w-full h-2 bg-[#546E5F]"></div>
+
+                            <h3 className="text-xl font-heading font-bold text-secondary mb-6">Il tuo Appuntamento</h3>
+
+                            <div className="space-y-6">
+                                <div>
+                                    <span className="text-sm text-neutral-400 font-bold uppercase tracking-wider">Trattamento</span>
+                                    <p className="text-lg font-bold text-[#546E5F]">{serviceName}</p>
+                                </div>
+
+                                <div className="flex gap-6">
+                                    <div>
+                                        <span className="text-sm text-neutral-400 font-bold uppercase tracking-wider block mb-1">Data</span>
+                                        <div className="flex items-center gap-2 text-neutral-700">
+                                            <Calendar className="w-5 h-5 text-[#546E5F]" />
+                                            <span className="font-medium capitalize">{formattedDate}</span>
+                                        </div>
+                                    </div>
+                                    <div>
+                                        <span className="text-sm text-neutral-400 font-bold uppercase tracking-wider block mb-1">Ora</span>
+                                        <div className="flex items-center gap-2 text-neutral-700">
+                                            <Clock className="w-5 h-5 text-[#546E5F]" />
+                                            <span className="font-medium">{timeParam}</span>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div className="pt-6 border-t border-dashed border-neutral-200 flex justify-between items-center">
+                                    <span className="text-neutral-500">Pagamento in studio</span>
+                                    <span className="text-2xl font-bold text-secondary">€{price}</span>
                                 </div>
                             </div>
 
-                            <div className="pt-4 flex items-center text-sm text-neutral-500 gap-2">
-                                <ShieldCheck className="w-4 h-4 text-green-600" />
-                                Pagamento sicuro crittografato SSL
-                            </div>
+                            <div className="mt-8">
+                                {errorMsg && (
+                                    <div className="mb-4 p-3 bg-red-50 text-red-600 text-sm rounded-lg border border-red-100">
+                                        {errorMsg}
+                                    </div>
+                                )}
 
-                            <button
-                                type="submit"
-                                disabled={isProcessing}
-                                className="lg:hidden w-full bg-primary text-white font-bold py-4 rounded-xl mt-6 hover:bg-primary-hover disabled:opacity-70 transition"
-                            >
-                                {isProcessing ? "Elaborazione..." : `Paga €${total},00`}
-                            </button>
-                        </form>
+                                <button
+                                    onClick={handleConfirm}
+                                    disabled={loading}
+                                    className="w-full bg-[#546E5F] text-white py-4 rounded-xl font-bold shadow-lg hover:bg-[#435c4d] hover:-translate-y-1 transition-all disabled:opacity-70 disabled:hover:translate-y-0 flex items-center justify-center gap-2"
+                                >
+                                    {loading ? (
+                                        <>Processing...</>
+                                    ) : (
+                                        <>
+                                            Invia Richiesta
+                                            <Mail className="w-5 h-5" />
+                                        </>
+                                    )}
+                                </button>
+                                <p className="text-center text-xs text-neutral-400 mt-4">
+                                    Cliccando accetti di inviare i tuoi dati per la prenotazione.
+                                    Non verrà addebitato nulla online.
+                                </p>
+                            </div>
+                        </div>
                     </div>
-                </div>
 
-                {/* COLONNA DESTRA:*/}
-                <div className="lg:col-span-1 space-y-6">
-                    <div className="bg-white p-6 rounded-3xl shadow-lg border border-neutral-100">
-                        <h3 className="font-heading font-bold text-secondary text-lg mb-4">Il tuo ordine</h3>
-                        <div className="space-y-3 text-sm border-b border-neutral-100 pb-4 mb-4">
-
-                            {/* MOSTRA IL SERVIZIO SCELTO */}
-                            <div className="flex justify-between">
-                                <span className="text-neutral-500">Servizio</span>
-                                <span className="font-bold text-primary text-right w-1/2">{serviceName}</span>
-                            </div>
-
-                            <div className="flex justify-between">
-                                <span className="text-neutral-500">Data</span>
-                                <span className="font-medium">
-                     {dateParam ? new Date(dateParam).toLocaleDateString('it-IT') : '-'}
-                   </span>
-                            </div>
-                            <div className="flex justify-between">
-                                <span className="text-neutral-500">Ora</span>
-                                <span className="font-medium">{timeParam || '-'}</span>
-                            </div>
-
-                            {/* MOSTRA IL PREZZO CORRETTO */}
-                            <div className="flex justify-between">
-                                <span className="text-neutral-500">Prezzo</span>
-                                <span className="font-medium">€{basePrice},00</span>
-                            </div>
-
-                            {discount > 0 && (
-                                <div className="flex justify-between text-green-600">
-                                    <span>Sconto Gift Card</span>
-                                    <span>-€{discount},00</span>
-                                </div>
-                            )}
-                        </div>
-
-                        <div className="flex justify-between items-center text-xl font-bold text-secondary mb-6">
-                            <span>Totale</span>
-                            <span>€{total},00</span>
-                        </div>
-
-                        <div className="bg-neutral-50 p-4 rounded-xl border border-neutral-200 mb-6">
-                            <div className="flex items-center gap-2 mb-2 text-sm font-medium text-secondary">
-                                <Gift className="w-4 h-4 text-primary" />
-                                Hai una Gift Card?
-                            </div>
-                            <div className="flex gap-2">
-                                <input
-                                    type="text"
-                                    placeholder="Codice"
-                                    value={giftCode}
-                                    onChange={(e) => setGiftCode(e.target.value)}
-                                    className="w-full p-2 text-sm rounded-lg border border-neutral-200 uppercase outline-none"
-                                />
-                                <button onClick={handleApplyGift} type="button" className="bg-neutral-800 text-white px-3 py-2 rounded-lg text-sm hover:bg-black transition">Applica</button>
-                            </div>
-                        </div>
-
-                        <button
-                            onClick={handlePayment}
-                            disabled={isProcessing}
-                            className="hidden lg:flex w-full bg-primary text-white font-bold py-4 rounded-xl hover:bg-primary-hover disabled:opacity-70 transition shadow-lg items-center justify-center"
-                        >
-                            {isProcessing ? <Loader2 className="animate-spin" /> : "Conferma e Paga"}
-                        </button>
-                    </div>
                 </div>
             </div>
-        </div>
-    );
-}
-
-// Pagina Principale che avvolge il form in Suspense (necessario per useSearchParams in Next.js)
-export default function CheckoutPage() {
-    return (
-        <div className="min-h-screen bg-neutral-50 py-12 px-4">
-            <Suspense fallback={<div className="text-center p-10">Caricamento...</div>}>
-                <CheckoutForm />
-            </Suspense>
         </div>
     );
 }
