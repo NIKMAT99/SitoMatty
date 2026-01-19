@@ -238,7 +238,7 @@ function BookingContent() {
                                 : "bg-neutral-300 cursor-not-allowed"}
                 `}
                         >
-                            Vai al Pagamento
+                            Prenota
                         </Link>
                     </div>
                 </div>

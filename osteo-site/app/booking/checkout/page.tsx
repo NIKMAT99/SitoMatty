@@ -5,18 +5,16 @@ import { useSearchParams, useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import { format, parse } from "date-fns";
 import { it } from "date-fns/locale";
-import { ArrowLeft, Calendar, Clock, Send, ShieldCheck, Mail, Loader2, User } from "lucide-react";
+import { ArrowLeft, Calendar, Clock, Send, ShieldCheck, User, Paperclip, FileText, Loader2 } from "lucide-react";
 import Link from "next/link";
 
 function CheckoutContent() {
     const searchParams = useSearchParams();
-    const router = useRouter();
 
-    // Recupera i dati dall'URL
+    // Dati URL
     const dateParam = searchParams.get("date");
     const timeParam = searchParams.get("time");
     const serviceName = searchParams.get("service");
-    // Il prezzo lo mostriamo solo a video, non lo processiamo
     const price = searchParams.get("price");
     const duration = searchParams.get("duration");
 
@@ -26,13 +24,16 @@ function CheckoutContent() {
     const [errorMsg, setErrorMsg] = useState("");
     const [checkingAuth, setCheckingAuth] = useState(true);
 
+    // STATO PER IL FORM
     const [formData, setFormData] = useState({
         name: "",
         phone: "",
         notes: ""
     });
 
-    // 1. Controlla Utente
+    // STATO PER IL FILE
+    const [file, setFile] = useState<File | null>(null);
+
     useEffect(() => {
         async function getUser() {
             const { data: { user } } = await supabase.auth.getUser();
@@ -48,11 +49,17 @@ function CheckoutContent() {
         getUser();
     }, []);
 
-    // 2. Logica Conferma (Senza Pagamento)
     const handleConfirm = async (e: React.FormEvent) => {
         e.preventDefault();
         setLoading(true);
         setErrorMsg("");
+
+        // VALIDAZIONE TELEFONO OBBLIGATORIO
+        if (!formData.phone || formData.phone.trim().length < 5) {
+            setErrorMsg("Il numero di telefono è obbligatorio.");
+            setLoading(false);
+            return;
+        }
 
         if (!user) {
             setErrorMsg("Devi essere loggato per confermare.");
@@ -60,7 +67,33 @@ function CheckoutContent() {
             return;
         }
 
-        // Controllo disponibilità finale
+        // 1. CARICAMENTO FILE (Se presente)
+        let uploadedFileUrl = null;
+        if (file) {
+            const fileExt = file.name.split('.').pop();
+            const fileName = `${Date.now()}_${Math.random().toString(36).substr(2, 9)}.${fileExt}`;
+            const filePath = `${user.id}/${fileName}`;
+
+            const { error: uploadError } = await supabase.storage
+                .from('attachments')
+                .upload(filePath, file);
+
+            if (uploadError) {
+                console.error("Upload error:", uploadError);
+                setErrorMsg("Errore nel caricamento del file. Riprova o rimuovilo.");
+                setLoading(false);
+                return;
+            }
+
+            // Ottieni URL pubblico
+            const { data: { publicUrl } } = supabase.storage
+                .from('attachments')
+                .getPublicUrl(filePath);
+
+            uploadedFileUrl = publicUrl;
+        }
+
+        // 2. CONTROLLO DISPONIBILITÀ
         const { data: existing } = await supabase
             .from('bookings')
             .select('*')
@@ -70,27 +103,27 @@ function CheckoutContent() {
             .single();
 
         if (existing) {
-            setErrorMsg("Orario non più disponibile. Per favore scegline un altro.");
+            setErrorMsg("Orario non più disponibile. Scegline un altro.");
             setLoading(false);
             return;
         }
 
-        // Inserimento Database
+        // 3. SALVATAGGIO NEL DB
         const { error } = await supabase.from('bookings').insert({
             date: dateParam,
             time: timeParam,
             duration: parseInt(duration || "60"),
             service: serviceName,
-            price: price, // Salviamo il prezzo come info, non come transazione
+            price: price,
             user_email: user.email,
             user_name: formData.name,
             notes: formData.notes,
             phone: formData.phone,
-            status: 'pending' // Stato IN ATTESA
+            attachment_url: uploadedFileUrl, // Salviamo il link del file
+            status: 'pending'
         });
 
         if (error) {
-            console.error("Errore salvataggio:", error);
             setErrorMsg("Si è verificato un errore. Riprova.");
             setLoading(false);
         } else {
@@ -99,12 +132,8 @@ function CheckoutContent() {
         }
     };
 
-    // Loading Iniziale
-    if (checkingAuth) {
-        return <div className="min-h-screen flex items-center justify-center bg-stone-50"><Loader2 className="w-8 h-8 animate-spin text-[#546E5F]" /></div>;
-    }
+    if (checkingAuth) return <div className="min-h-screen flex items-center justify-center bg-stone-50"><Loader2 className="w-8 h-8 animate-spin text-[#546E5F]" /></div>;
 
-    // Schermata Successo
     if (success) {
         return (
             <div className="min-h-screen bg-stone-50 flex items-center justify-center p-4">
@@ -113,32 +142,19 @@ function CheckoutContent() {
                         <Send className="w-10 h-10 text-green-600" />
                     </div>
                     <h1 className="text-2xl font-heading font-bold text-secondary">Richiesta Inviata!</h1>
-                    <p className="text-neutral-600">
-                        La tua richiesta è stata inoltrata all'osteopata.
-                        <br/>
-                        Controlla la Dashboard per vedere quando verrà confermata.
-                    </p>
+                    <p className="text-neutral-600">Grazie {formData.name}, la tua richiesta è stata ricevuta. Riceverai conferma a breve.</p>
                     <div className="pt-4">
-                        <Link href="/dashboard" className="block w-full bg-[#546E5F] text-white py-3 rounded-xl font-bold hover:bg-[#455a4e] transition">
-                            Vai alla Dashboard
-                        </Link>
+                        <Link href="/dashboard" className="block w-full bg-[#546E5F] text-white py-3 rounded-xl font-bold hover:bg-[#455a4e] transition">Vai alla Dashboard</Link>
                     </div>
                 </div>
             </div>
         );
     }
 
-    // Redirect Login se non loggato
     if (!user) {
         return (
             <div className="min-h-screen bg-stone-50 flex flex-col items-center justify-center p-4 text-center">
-                <ShieldCheck className="w-12 h-12 text-[#546E5F] mb-4" />
-                <h2 className="text-xl font-bold text-secondary mb-2">Accedi per continuare</h2>
-                <p className="text-neutral-600 mb-6 max-w-xs">Per confermare l'appuntamento devi identificarti.</p>
-                <Link href="/login" className="bg-[#546E5F] text-white px-8 py-3 rounded-full font-bold shadow-lg hover:bg-[#455a4e] transition">
-                    Vai al Login
-                </Link>
-                <Link href="/booking" className="mt-6 text-sm text-neutral-500 hover:underline">Torna indietro</Link>
+                <Link href="/login" className="bg-[#546E5F] text-white px-8 py-3 rounded-full font-bold shadow-lg">Accedi per continuare</Link>
             </div>
         );
     }
@@ -148,122 +164,85 @@ function CheckoutContent() {
     return (
         <div className="min-h-screen bg-stone-50 py-8 px-4 md:px-8">
             <div className="max-w-4xl mx-auto">
-                <Link href="/booking" className="inline-flex items-center text-sm text-neutral-500 hover:text-secondary mb-6 transition">
-                    <ArrowLeft className="w-4 h-4 mr-2" />
-                    Torna al Calendario
+                <Link href="/booking" className="inline-flex items-center text-sm text-neutral-500 hover:text-secondary mb-6">
+                    <ArrowLeft className="w-4 h-4 mr-2" /> Torna al Calendario
                 </Link>
-
-                <h1 className="text-3xl font-heading font-bold text-secondary mb-8">Conferma Prenotazione</h1>
+                <h1 className="text-3xl font-heading font-bold text-secondary mb-8">Completa la richiesta</h1>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
 
-                    {/* Form Dati */}
                     <div className="space-y-6">
                         <div className="bg-white p-6 rounded-3xl shadow-sm border border-neutral-200">
                             <h2 className="font-bold text-lg text-secondary mb-4 flex items-center gap-2">
-                                <User className="w-5 h-5 text-[#546E5F]" />
-                                I tuoi Dati
+                                <User className="w-5 h-5 text-[#546E5F]" /> I tuoi Dati
                             </h2>
                             <form onSubmit={handleConfirm} className="space-y-4">
                                 <div>
                                     <label className="block text-xs font-bold text-neutral-500 uppercase mb-1">Nome e Cognome</label>
-                                    <input
-                                        type="text"
-                                        required
-                                        value={formData.name}
-                                        onChange={(e) => setFormData({...formData, name: e.target.value})}
-                                        className="w-full bg-stone-50 border border-neutral-200 rounded-xl p-3 outline-none focus:ring-2 focus:ring-[#546E5F]/20 focus:border-[#546E5F]"
-                                        placeholder="Mario Rossi"
-                                    />
+                                    <input type="text" required value={formData.name} onChange={(e) => setFormData({...formData, name: e.target.value})} className="w-full bg-stone-50 border border-neutral-200 rounded-xl p-3 outline-none focus:border-[#546E5F]" />
                                 </div>
+
+                                {/* TELEFONO OBBLIGATORIO */}
                                 <div>
-                                    <label className="block text-xs font-bold text-neutral-500 uppercase mb-1">Telefono</label>
-                                    <input
-                                        type="tel"
-                                        required
-                                        value={formData.phone}
-                                        onChange={(e) => setFormData({...formData, phone: e.target.value})}
-                                        className="w-full bg-stone-50 border border-neutral-200 rounded-xl p-3 outline-none focus:ring-2 focus:ring-[#546E5F]/20 focus:border-[#546E5F]"
-                                        placeholder="+39 333 ..."
-                                    />
+                                    <label className="block text-xs font-bold text-neutral-500 uppercase mb-1">Telefono (Obbligatorio)</label>
+                                    <input type="tel" required value={formData.phone} onChange={(e) => setFormData({...formData, phone: e.target.value})} className="w-full bg-stone-50 border border-neutral-200 rounded-xl p-3 outline-none focus:border-[#546E5F]" placeholder="Es: 333 1234567" />
                                 </div>
+
                                 <div>
                                     <label className="block text-xs font-bold text-neutral-500 uppercase mb-1">Note (Opzionale)</label>
-                                    <textarea
-                                        value={formData.notes}
-                                        onChange={(e) => setFormData({...formData, notes: e.target.value})}
-                                        className="w-full bg-stone-50 border border-neutral-200 rounded-xl p-3 h-24 resize-none outline-none focus:ring-2 focus:ring-[#546E5F]/20 focus:border-[#546E5F]"
-                                        placeholder="Dolore cervicale, prima visita..."
-                                    ></textarea>
+                                    <textarea value={formData.notes} onChange={(e) => setFormData({...formData, notes: e.target.value})} className="w-full bg-stone-50 border border-neutral-200 rounded-xl p-3 h-24 resize-none outline-none focus:border-[#546E5F]" placeholder="Descrivi il tuo problema..." ></textarea>
+                                </div>
+
+                                {/* UPLOAD FILE */}
+                                <div>
+                                    <label className="block text-xs font-bold text-neutral-500 uppercase mb-1">Allega Referto o Foto (Opzionale)</label>
+                                    <div className="relative border border-dashed border-neutral-300 bg-stone-50 rounded-xl p-4 hover:bg-stone-100 transition cursor-pointer">
+                                        <input
+                                            type="file"
+                                            accept="image/*,application/pdf"
+                                            onChange={(e) => setFile(e.target.files ? e.target.files[0] : null)}
+                                            className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                                        />
+                                        <div className="flex flex-col items-center justify-center text-neutral-500 gap-2">
+                                            {file ? (
+                                                <>
+                                                    <FileText className="w-6 h-6 text-[#546E5F]" />
+                                                    <span className="text-sm font-medium text-[#546E5F]">{file.name}</span>
+                                                </>
+                                            ) : (
+                                                <>
+                                                    <Paperclip className="w-6 h-6" />
+                                                    <span className="text-xs">Clicca per caricare (PDF o Img)</span>
+                                                </>
+                                            )}
+                                        </div>
+                                    </div>
                                 </div>
                             </form>
                         </div>
                     </div>
 
-                    {/* Riepilogo */}
                     <div className="space-y-6">
                         <div className="bg-white p-8 rounded-3xl shadow-lg border border-[#EAE5D9] relative overflow-hidden">
                             <div className="absolute top-0 left-0 w-full h-2 bg-[#546E5F]"></div>
-
                             <h3 className="text-xl font-heading font-bold text-secondary mb-6">Riepilogo</h3>
-
                             <div className="space-y-6">
-                                <div>
-                                    <span className="text-xs text-neutral-400 font-bold uppercase tracking-wider">Trattamento</span>
-                                    <p className="text-lg font-bold text-[#546E5F]">{serviceName}</p>
-                                </div>
-
+                                <div><span className="text-xs text-neutral-400 font-bold uppercase">Trattamento</span><p className="text-lg font-bold text-[#546E5F]">{serviceName}</p></div>
                                 <div className="flex gap-6">
-                                    <div>
-                                        <span className="text-xs text-neutral-400 font-bold uppercase tracking-wider block mb-1">Data</span>
-                                        <div className="flex items-center gap-2 text-neutral-700">
-                                            <Calendar className="w-4 h-4 text-[#546E5F]" />
-                                            <span className="font-medium capitalize">{formattedDate}</span>
-                                        </div>
-                                    </div>
-                                    <div>
-                                        <span className="text-xs text-neutral-400 font-bold uppercase tracking-wider block mb-1">Ora</span>
-                                        <div className="flex items-center gap-2 text-neutral-700">
-                                            <Clock className="w-4 h-4 text-[#546E5F]" />
-                                            <span className="font-medium">{timeParam}</span>
-                                        </div>
-                                    </div>
+                                    <div><span className="text-xs text-neutral-400 font-bold uppercase">Data</span><div className="flex items-center gap-2 font-medium capitalize"><Calendar className="w-4 h-4 text-[#546E5F]" />{formattedDate}</div></div>
+                                    <div><span className="text-xs text-neutral-400 font-bold uppercase">Ora</span><div className="flex items-center gap-2 font-medium"><Clock className="w-4 h-4 text-[#546E5F]" />{timeParam}</div></div>
                                 </div>
-
-                                <div className="pt-6 border-t border-dashed border-neutral-200 flex justify-between items-center">
-                                    <span className="text-sm text-neutral-500">Da pagare in studio</span>
-                                    <span className="text-2xl font-bold text-secondary">€{price}</span>
-                                </div>
+                                <div className="pt-6 border-t border-dashed border-neutral-200 flex justify-between items-center"><span className="text-sm text-neutral-500">In studio</span><span className="text-2xl font-bold text-secondary">€{price}</span></div>
                             </div>
 
                             <div className="mt-8">
-                                {errorMsg && (
-                                    <div className="mb-4 p-3 bg-red-50 text-red-600 text-sm rounded-lg border border-red-100 flex items-center gap-2">
-                                        <ShieldCheck className="w-4 h-4" /> {errorMsg}
-                                    </div>
-                                )}
-
-                                <button
-                                    onClick={handleConfirm}
-                                    disabled={loading}
-                                    className="w-full bg-[#546E5F] text-white py-4 rounded-xl font-bold shadow-lg hover:bg-[#435c4d] hover:-translate-y-1 transition-all disabled:opacity-70 disabled:hover:translate-y-0 flex items-center justify-center gap-2"
-                                >
-                                    {loading ? (
-                                        <Loader2 className="w-5 h-5 animate-spin" />
-                                    ) : (
-                                        <>
-                                            Conferma Appuntamento
-                                            <Send className="w-5 h-5" />
-                                        </>
-                                    )}
+                                {errorMsg && <div className="mb-4 p-3 bg-red-50 text-red-600 text-sm rounded-lg border border-red-100">{errorMsg}</div>}
+                                <button onClick={handleConfirm} disabled={loading} className="w-full bg-[#546E5F] text-white py-4 rounded-xl font-bold shadow-lg hover:bg-[#435c4d] hover:-translate-y-1 transition-all disabled:opacity-70 flex items-center justify-center gap-2">
+                                    {loading ? <Loader2 className="w-5 h-5 animate-spin" /> : <>Invia Richiesta <Send className="w-5 h-5" /></>}
                                 </button>
-                                <p className="text-center text-xs text-neutral-400 mt-4">
-                                    Cliccando confermi la prenotazione. Nessun pagamento online richiesto.
-                                </p>
                             </div>
                         </div>
                     </div>
-
                 </div>
             </div>
         </div>
