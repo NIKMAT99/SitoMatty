@@ -2,13 +2,14 @@
 
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
-import { Clock, MapPin, CalendarDays, Loader2, AlertCircle, CheckCircle2, XCircle, Phone, User, Calendar } from "lucide-react";
+import { useRouter } from "next/navigation"; // Serve per il redirect dopo il logout
+import { Clock, MapPin, CalendarDays, Loader2, AlertCircle, CheckCircle2, XCircle, Phone, User, Calendar, LogOut } from "lucide-react";
 import Link from "next/link";
 import { format, isFuture, parseISO, addMinutes, isToday } from "date-fns";
 import { it } from "date-fns/locale";
 
-// ⚠️ IMPORTANTE: Inserisci qui la TUA email di registrazione per diventare Admin
-const ADMIN_EMAIL = "mattiaborsani@gmail.com"; // <--- CAMBIA QUESTA
+// ⚠️ INSERISCI QUI LA TUA EMAIL OSTEOPATA
+const ADMIN_EMAIL = "mattiaborsani@gmail.com";
 
 type Booking = {
     id: number;
@@ -25,10 +26,18 @@ type Booking = {
 };
 
 export default function DashboardPage() {
+    const router = useRouter();
     const [bookings, setBookings] = useState<Booking[]>([]);
     const [loading, setLoading] = useState(true);
-    const [userName, setUserName] = useState("");
+    const [userName, setUserName] = useState("Paziente");
     const [isAdmin, setIsAdmin] = useState(false);
+
+    // --- FUNZIONE DI LOGOUT ---
+    const handleLogout = async () => {
+        await supabase.auth.signOut(); // Disconnette da Supabase
+        router.push("/");              // Porta alla Home
+        router.refresh();              // Aggiorna la pagina per resettare la Navbar
+    };
 
     // Caricamento Dati
     useEffect(() => {
@@ -36,13 +45,13 @@ export default function DashboardPage() {
             const { data: { user } } = await supabase.auth.getUser();
 
             if (!user) {
-                setLoading(false);
+                router.push("/login"); // Se non è loggato, via al login
                 return;
             }
 
-            setUserName(user.user_metadata?.full_name || user.email?.split('@')[0]);
+            setUserName(user.user_metadata?.full_name || user.email?.split('@')[0] || "Utente");
 
-            // Controllo se l'utente è l'Admin
+            // Controllo Admin
             const userIsAdmin = user.email === ADMIN_EMAIL;
             setIsAdmin(userIsAdmin);
 
@@ -58,22 +67,15 @@ export default function DashboardPage() {
             }
 
             const { data, error } = await query;
-
-            if (!error) {
-                setBookings(data || []);
-            }
+            if (!error) setBookings(data || []);
             setLoading(false);
         }
 
         fetchData();
-    }, []);
+    }, [router]);
 
-    // Funzione per aggiornare lo stato (Solo Admin)
     const handleStatusUpdate = async (id: number, newStatus: string) => {
-        // 1. Aggiorna UI subito (Ottimistico)
         setBookings(prev => prev.map(b => b.id === id ? { ...b, status: newStatus } : b));
-
-        // 2. Aggiorna Database
         await supabase.from('bookings').update({ status: newStatus }).eq('id', id);
     };
 
@@ -87,9 +89,9 @@ export default function DashboardPage() {
 
     if (loading) return <div className="min-h-screen flex items-center justify-center bg-stone-50"><Loader2 className="w-8 h-8 animate-spin text-primary" /></div>;
 
-    // ---------------------------------------------------------
+    // =========================================================
     // VISTA ADMIN (OSTEOPATA)
-    // ---------------------------------------------------------
+    // =========================================================
     if (isAdmin) {
         const pendingBookings = bookings.filter(b => b.status === 'pending' && isFuture(parseISO(b.date)));
         const confirmedBookings = bookings.filter(b => b.status === 'confermato' && isFuture(parseISO(b.date)));
@@ -97,26 +99,38 @@ export default function DashboardPage() {
         return (
             <div className="min-h-screen bg-[#F0F4F8] p-4 md:p-8">
                 <div className="max-w-6xl mx-auto space-y-8">
-                    <header className="flex justify-between items-center bg-white p-6 rounded-3xl shadow-sm">
+
+                    {/* HEADER ADMIN */}
+                    <header className="flex flex-col md:flex-row justify-between items-center bg-white p-6 rounded-3xl shadow-sm gap-4">
                         <div>
                             <h1 className="text-2xl font-heading font-bold text-slate-800">Dashboard Osteopata 👨‍⚕️</h1>
-                            <p className="text-slate-500">Gestisci le richieste dei pazienti.</p>
+                            <p className="text-slate-500">Pannello di controllo appuntamenti.</p>
                         </div>
-                        <div className="bg-slate-100 px-4 py-2 rounded-full text-sm font-bold text-slate-600">
-                            Admin Mode
+
+                        <div className="flex items-center gap-3">
+                <span className="bg-slate-100 px-3 py-1 rounded-full text-xs font-bold text-slate-600 uppercase tracking-wider">
+                  Admin Mode
+                </span>
+                            {/* TASTO LOGOUT ADMIN */}
+                            <button
+                                onClick={handleLogout}
+                                className="flex items-center gap-2 bg-red-50 text-red-600 px-4 py-2 rounded-full font-bold hover:bg-red-100 transition"
+                            >
+                                <LogOut className="w-4 h-4" /> Esci
+                            </button>
                         </div>
                     </header>
 
-                    {/* SEZIONE 1: RICHIESTE IN ATTESA */}
+                    {/* RICHIESTE IN ATTESA */}
                     {pendingBookings.length > 0 && (
                         <section>
                             <h2 className="text-xl font-bold text-amber-600 mb-4 flex items-center gap-2">
                                 <AlertCircle className="w-6 h-6" />
-                                Richieste da Approvare ({pendingBookings.length})
+                                Richieste ({pendingBookings.length})
                             </h2>
                             <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
                                 {pendingBookings.map(booking => (
-                                    <div key={booking.id} className="bg-white p-6 rounded-2xl shadow-md border-l-4 border-amber-500 animate-in slide-in-from-bottom duration-500">
+                                    <div key={booking.id} className="bg-white p-6 rounded-2xl shadow-md border-l-4 border-amber-500">
                                         <div className="flex justify-between items-start mb-4">
                                             <div>
                                                 <h3 className="font-bold text-lg text-slate-800">{booking.user_name}</h3>
@@ -136,11 +150,6 @@ export default function DashboardPage() {
                                                 <Clock className="w-4 h-4 text-slate-400" />
                                                 <span>{getTimeRange(booking.time, booking.duration)}</span>
                                             </div>
-                                            {booking.notes && (
-                                                <div className="bg-slate-50 p-2 rounded text-xs italic border border-slate-100 mt-2">
-                                                    "{booking.notes}"
-                                                </div>
-                                            )}
                                         </div>
 
                                         <div className="grid grid-cols-2 gap-3">
@@ -163,7 +172,7 @@ export default function DashboardPage() {
                         </section>
                     )}
 
-                    {/* SEZIONE 2: AGENDA CONFERMATA */}
+                    {/* AGENDA COMPLETA */}
                     <section>
                         <h2 className="text-xl font-bold text-slate-700 mb-4 flex items-center gap-2">
                             <CalendarDays className="w-6 h-6" />
@@ -174,8 +183,6 @@ export default function DashboardPage() {
                                 <div className="divide-y divide-slate-100">
                                     {confirmedBookings.map(booking => (
                                         <div key={booking.id} className="p-5 flex flex-col md:flex-row md:items-center justify-between gap-4 hover:bg-slate-50 transition">
-
-                                            {/* Data e Ora */}
                                             <div className="flex items-center gap-4 min-w-[200px]">
                                                 <div className={`text-center p-3 rounded-xl border ${isToday(parseISO(booking.date)) ? 'bg-green-50 border-green-200' : 'bg-slate-50 border-slate-200'}`}>
                                                     <span className="block text-xl font-bold text-slate-700">{format(parseISO(booking.date), "d")}</span>
@@ -186,8 +193,6 @@ export default function DashboardPage() {
                                                     <span className="text-xs text-slate-500">{booking.duration} min</span>
                                                 </div>
                                             </div>
-
-                                            {/* Paziente */}
                                             <div className="flex-1">
                                                 <h4 className="font-bold text-slate-800 flex items-center gap-2">
                                                     {booking.user_name}
@@ -199,27 +204,17 @@ export default function DashboardPage() {
                                                 </h4>
                                                 <p className="text-sm text-slate-500">{booking.service}</p>
                                             </div>
-
-                                            {/* Azioni */}
-                                            <div>
-                                                <button
-                                                    onClick={() => {
-                                                        if(confirm("Sei sicuro di voler cancellare questo appuntamento?")) {
-                                                            handleStatusUpdate(booking.id, 'cancellato');
-                                                        }
-                                                    }}
-                                                    className="text-xs font-bold text-slate-400 hover:text-red-600 underline"
-                                                >
-                                                    Cancella
-                                                </button>
-                                            </div>
+                                            <button
+                                                onClick={() => { if(confirm("Cancellare appuntamento?")) handleStatusUpdate(booking.id, 'cancellato'); }}
+                                                className="text-xs font-bold text-slate-400 hover:text-red-600 underline"
+                                            >
+                                                Cancella
+                                            </button>
                                         </div>
                                     ))}
                                 </div>
                             ) : (
-                                <div className="p-10 text-center text-slate-400">
-                                    Nessun appuntamento futuro in agenda.
-                                </div>
+                                <div className="p-10 text-center text-slate-400">Nessun appuntamento futuro.</div>
                             )}
                         </div>
                     </section>
@@ -228,9 +223,9 @@ export default function DashboardPage() {
         );
     }
 
-    // ---------------------------------------------------------
+    // =========================================================
     // VISTA PAZIENTE (STANDARD)
-    // ---------------------------------------------------------
+    // =========================================================
     const nextBooking = bookings.find(b => {
         const bookingDate = parseISO(b.date);
         return isFuture(bookingDate) && b.status !== 'cancellato';
@@ -242,23 +237,33 @@ export default function DashboardPage() {
         <div className="min-h-screen bg-stone-50 p-4 md:p-8">
             <div className="max-w-5xl mx-auto space-y-8">
 
-                {/* Header Paziente */}
+                {/* HEADER PAZIENTE */}
                 <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-white p-6 rounded-3xl shadow-sm border border-neutral-100">
                     <div>
                         <h1 className="text-2xl md:text-3xl font-heading font-bold text-secondary capitalize">Ciao, {userName} 👋</h1>
-                        <p className="text-neutral-600 mt-1">Benvenuto nella tua area personale.</p>
+                        <div className="flex items-center gap-3 mt-1 text-neutral-500 text-sm">
+                            <span>Area Personale</span>
+                            <span className="w-1 h-1 bg-neutral-300 rounded-full"></span>
+                            {/* TASTO LOGOUT PAZIENTE */}
+                            <button
+                                onClick={handleLogout}
+                                className="text-red-500 font-bold hover:underline flex items-center gap-1"
+                            >
+                                Esci <LogOut className="w-3 h-3" />
+                            </button>
+                        </div>
                     </div>
                     <Link href="/#servizi" className="w-full md:w-auto text-center bg-[#546E5F] text-white px-6 py-3 rounded-full font-semibold hover:bg-[#435c4d] transition shadow-lg hover:-translate-y-0.5">
                         Nuova Prenotazione
                     </Link>
                 </div>
 
-                {/* Card Prossima Visita Paziente */}
+                {/* PROSSIMA VISITA */}
                 {nextBooking ? (
                     <div className="bg-white rounded-3xl p-6 md:p-8 shadow-md border border-neutral-200 overflow-hidden relative">
                         <div className={`absolute top-0 right-0 text-white text-xs font-bold px-4 py-2 rounded-bl-2xl uppercase tracking-wider
               ${nextBooking.status === 'pending' ? 'bg-amber-500' : 'bg-[#546E5F]'}`}>
-                            {nextBooking.status === 'pending' ? 'IN ATTESA DI CONFERMA' : 'CONFERMATO'}
+                            {nextBooking.status === 'pending' ? 'IN ATTESA' : 'CONFERMATO'}
                         </div>
 
                         <h2 className="text-sm font-bold text-neutral-400 uppercase tracking-widest mb-6 pt-2">La tua prossima visita</h2>
@@ -275,7 +280,6 @@ export default function DashboardPage() {
 
                             <div className="space-y-3 flex-1">
                                 <h3 className="text-2xl font-heading font-bold text-secondary">{nextBooking.service}</h3>
-
                                 <div className="flex flex-wrap gap-4 text-sm text-neutral-600">
                                     <div className="flex items-center gap-2 bg-neutral-50 px-3 py-1.5 rounded-lg border border-neutral-100">
                                         <Clock className="w-4 h-4 text-[#546E5F]" />
@@ -283,14 +287,13 @@ export default function DashboardPage() {
                                     </div>
                                     <div className="flex items-center gap-2 bg-neutral-50 px-3 py-1.5 rounded-lg border border-neutral-100">
                                         <MapPin className="w-4 h-4 text-[#546E5F]" />
-                                        <span>Studio Medico (Via Roma 123)</span>
+                                        <span>Studio Medico</span>
                                     </div>
                                 </div>
-
                                 {nextBooking.status === 'pending' && (
                                     <p className="text-sm text-amber-600 bg-amber-50 p-3 rounded-lg border border-amber-100 flex items-start gap-2">
                                         <AlertCircle className="w-4 h-4 mt-0.5 flex-shrink-0" />
-                                        La richiesta è stata inviata all'osteopata. Controlla qui per vedere quando viene confermata.
+                                        In attesa di conferma dall'osteopata.
                                     </p>
                                 )}
                             </div>
@@ -305,29 +308,48 @@ export default function DashboardPage() {
                     </div>
                 )}
 
-                {/* Storico Paziente */}
+                {/* STORICO */}
                 <div>
                     <h2 className="text-xl font-heading font-bold text-secondary mb-6 ml-2">Storico</h2>
                     <div className="bg-white rounded-3xl shadow-sm border border-neutral-200 overflow-hidden">
                         {historyBookings.length > 0 ? (
                             <div className="divide-y divide-neutral-100">
-                                {historyBookings.map((booking) => (
-                                    <div key={booking.id} className="p-5 hover:bg-neutral-50 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                                        <div>
-                                            <p className="font-bold text-secondary">{format(parseISO(booking.date), "d MMMM yyyy", { locale: it })}</p>
-                                            <p className="text-sm text-neutral-600">{booking.service}</p>
+                                {historyBookings.map((booking) => {
+                                    let statusLabel = booking.status;
+                                    let statusStyle = "bg-gray-100 text-gray-500";
+
+                                    if (booking.status === 'pending') {
+                                        statusLabel = "In Attesa";
+                                        statusStyle = "bg-amber-100 text-amber-700 border border-amber-200";
+                                    } else if (booking.status === 'confermato') {
+                                        statusLabel = "Confermata";
+                                        statusStyle = "bg-green-100 text-green-700 border border-green-200";
+                                    } else if (booking.status === 'cancellato') {
+                                        statusLabel = "Cancellata";
+                                        statusStyle = "bg-red-100 text-red-700 border border-red-200";
+                                    }
+
+                                    return (
+                                        <div key={booking.id} className="p-5 hover:bg-neutral-50 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                                            <div>
+                                                <p className="font-bold text-secondary capitalize">
+                                                    {format(parseISO(booking.date), "d MMMM yyyy", { locale: it })}
+                                                </p>
+                                                <p className="text-sm text-neutral-600">{booking.service}</p>
+                                            </div>
+                                            <span className={`text-xs font-bold px-3 py-1 rounded-full w-fit ${statusStyle}`}>
+                        {statusLabel}
+                      </span>
                                         </div>
-                                        <span className={`text-xs font-bold px-3 py-1 rounded-full w-fit ${booking.status === 'confermato' ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-500'}`}>
-                      {booking.status}
-                    </span>
-                                    </div>
-                                ))}
+                                    );
+                                })}
                             </div>
                         ) : (
                             <div className="p-10 text-center text-neutral-500">Non ci sono visite passate.</div>
                         )}
                     </div>
                 </div>
+
             </div>
         </div>
     );

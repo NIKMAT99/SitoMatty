@@ -1,24 +1,45 @@
-"use client"; // Fondamentale: serve per gestire l'interattività (aprire/chiudere il menu mobile)
+"use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import Link from "next/link";
-import { Menu, X } from "lucide-react"; // Le icone che abbiamo installato
+import { Menu, X, User, Loader2, LogIn } from "lucide-react"; // Ho aggiunto icone utili
+import { supabase } from "@/lib/supabase"; // Importiamo Supabase
 import { cn } from "@/lib/utils";
 
 export function Navbar() {
-    const [isOpen, setIsOpen] = useState(false); // Stato per il menu mobile
+    const [isOpen, setIsOpen] = useState(false);
+    const [user, setUser] = useState<any>(null);
+    const [loading, setLoading] = useState(true);
+
+    // LOGICA DI CONTROLLO UTENTE (Copia-incolla dello standard Supabase)
+    useEffect(() => {
+        async function checkUser() {
+            const { data: { user } } = await supabase.auth.getUser();
+            setUser(user);
+            setLoading(false);
+        }
+
+        checkUser();
+
+        // Ascolta se l'utente fa login/logout in altre schede
+        const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+            setUser(session?.user ?? null);
+        });
+
+        return () => subscription.unsubscribe();
+    }, []);
 
     return (
         <nav className="sticky top-0 z-50 w-full border-b border-neutral-200 bg-white/80 backdrop-blur-md">
             <div className="container mx-auto px-4 md:px-8">
                 <div className="flex h-16 items-center justify-between">
 
-                    {/* LOGO / NOME */}
+                    {/* LOGO */}
                     <Link href="/" className="text-xl font-bold text-secondary">
                         Dr. <span className="text-primary">Mattia Borsani</span>
                     </Link>
 
-                    {/* MENU DESKTOP (Visibile solo su schermi grandi 'md') */}
+                    {/* MENU DESKTOP */}
                     <div className="hidden md:flex items-center gap-8">
                         <Link href="/" className="text-sm font-medium text-neutral-600 hover:text-primary transition">
                             Home
@@ -30,21 +51,34 @@ export function Navbar() {
                             Chi Sono
                         </Link>
 
-                        {/* Pulsanti Azione */}
+                        {/* PULSANTE DINAMICO (Action Button) */}
                         <div className="flex items-center gap-4">
-                            <Link href="/login" className="text-sm font-medium text-secondary hover:underline">
-                                Accedi
-                            </Link>
-                            <Link
-                                href="/#servizi"
-                                className="rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-primary-hover transition"
-                            >
-                                Prenota Ora
-                            </Link>
+                            {/* Mostra uno scheletro o nulla mentre carica */}
+                            {loading ? (
+                                <div className="h-10 w-32 bg-gray-100 rounded-full animate-pulse"></div>
+                            ) : user ? (
+                                // --- SE UTENTE LOGGATO: Tasto Area Personale ---
+                                <Link
+                                    href="/dashboard"
+                                    className="flex items-center gap-2 rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-primary-hover transition transform hover:-translate-y-0.5"
+                                >
+                                    <User size={18} />
+                                    Area Personale
+                                </Link>
+                            ) : (
+                                // --- SE VISITATORE: Tasto Accedi ---
+                                <Link
+                                    href="/login"
+                                    className="flex items-center gap-2 rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-primary-hover transition transform hover:-translate-y-0.5"
+                                >
+                                    <LogIn size={18} />
+                                    Accedi / Registrati
+                                </Link>
+                            )}
                         </div>
                     </div>
 
-                    {/* BOTTONE MOBILE (Visibile solo su schermi piccoli) */}
+                    {/* BOTTONE MOBILE HAMBURGER */}
                     <button
                         className="md:hidden text-secondary"
                         onClick={() => setIsOpen(!isOpen)}
@@ -54,35 +88,40 @@ export function Navbar() {
                 </div>
             </div>
 
-            {/* MENU MOBILE (Appare se isOpen è true) */}
+            {/* MENU MOBILE */}
             {isOpen && (
-                <div className="md:hidden border-t border-neutral-100 bg-white p-4 shadow-lg absolute w-full left-0">
-                    <div className="flex flex-col space-y-4">
-                        <Link href="/" className="text-2xl font-heading font-bold text-secondary tracking-tight">
-                            Dr. <span className="text-primary italic">Mattia Borsani</span>
-                        </Link>
+                <div className="md:hidden border-t border-neutral-100 bg-white p-4 shadow-lg absolute w-full left-0 flex flex-col space-y-4 animate-in slide-in-from-top-2">
+                    <Link href="/" onClick={() => setIsOpen(false)} className="text-2xl font-heading font-bold text-secondary tracking-tight">
+                        Dr. <span className="text-primary italic">Mattia Borsani</span>
+                    </Link>
+
+                    <Link href="/#servizi" onClick={() => setIsOpen(false)} className="text-base font-medium text-neutral-700 hover:text-primary">
+                        Servizi
+                    </Link>
+                    <Link href="/#chi-sono" onClick={() => setIsOpen(false)} className="text-base font-medium text-neutral-700 hover:text-primary">
+                        Chi Sono
+                    </Link>
+
+                    <div className="h-px bg-neutral-100 my-2"></div>
+
+                    {/* PULSANTE MOBILE DINAMICO */}
+                    {user ? (
                         <Link
-                            href="/servizi"
-                            className="text-base font-medium text-neutral-700 hover:text-primary"
+                            href="/dashboard"
+                            className="w-full flex justify-center items-center gap-2 rounded-lg bg-primary px-4 py-3 text-white font-semibold hover:bg-primary-hover"
                             onClick={() => setIsOpen(false)}
                         >
-                            Servizi
+                            <User size={20} /> Area Personale
                         </Link>
+                    ) : (
                         <Link
                             href="/login"
-                            className="text-base font-medium text-neutral-700 hover:text-primary"
+                            className="w-full flex justify-center items-center gap-2 rounded-lg bg-primary px-4 py-3 text-white font-semibold hover:bg-primary-hover"
                             onClick={() => setIsOpen(false)}
                         >
-                            Area Clienti
+                            <LogIn size={20} /> Accedi / Prenota
                         </Link>
-                        <Link
-                            href="/booking"
-                            className="w-full rounded-lg bg-primary px-4 py-3 text-center text-white font-semibold hover:bg-primary-hover"
-                            onClick={() => setIsOpen(false)}
-                        >
-                            Prenota Visita
-                        </Link>
-                    </div>
+                    )}
                 </div>
             )}
         </nav>
