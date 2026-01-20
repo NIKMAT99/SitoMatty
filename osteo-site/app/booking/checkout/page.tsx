@@ -9,6 +9,7 @@ import { ArrowLeft, Calendar, Clock, Send, User, Paperclip, FileText, Loader2, M
 import Link from "next/link";
 
 function CheckoutContent() {
+    const [privacyAccepted, setPrivacyAccepted] = useState(false);
     const searchParams = useSearchParams();
 
     // Dati URL
@@ -55,6 +56,11 @@ function CheckoutContent() {
         setErrorMsg("");
 
         // --- VALIDAZIONE ---
+        if (!privacyAccepted) {
+            setErrorMsg("Devi accettare la Privacy Policy per inviare dati sanitari.");
+            setLoading(false);
+            return;
+        }
         if (!formData.phone || formData.phone.trim().length < 5) {
             setErrorMsg("Il numero di telefono è obbligatorio.");
             setLoading(false); return;
@@ -226,6 +232,18 @@ function CheckoutContent() {
 
                             <div className="mt-8">
                                 {errorMsg && <div className="mb-4 p-3 bg-red-50 text-red-600 text-sm rounded-lg border border-red-100">{errorMsg}</div>}
+                                <div className="flex items-start gap-3 py-4">
+                                    <input
+                                        type="checkbox"
+                                        id="privacy"
+                                        checked={privacyAccepted}
+                                        onChange={(e) => setPrivacyAccepted(e.target.checked)}
+                                        className="mt-1 w-4 h-4 text-[#546E5F] rounded border-gray-300 focus:ring-[#546E5F]"
+                                    />
+                                    <label htmlFor="privacy" className="text-xs text-neutral-500">
+                                        Dichiaro di aver letto la <Link href="/privacy-policy" target="_blank" className="underline text-[#546E5F]">Privacy Policy</Link> e acconsento al trattamento dei miei dati personali e sanitari (art. 9 GDPR) per la gestione della prenotazione.
+                                    </label>
+                                </div>
                                 <button onClick={handleConfirm} disabled={loading} className="w-full bg-[#546E5F] text-white py-4 rounded-xl font-bold shadow-lg hover:bg-[#435c4d] hover:-translate-y-1 transition-all disabled:opacity-70 flex items-center justify-center gap-2">
                                     {loading ? <Loader2 className="w-5 h-5 animate-spin" /> : <>Conferma e Invia <Send className="w-5 h-5" /></>}
                                 </button>

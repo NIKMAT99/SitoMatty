@@ -57,8 +57,12 @@ export function Footer() {
                 </div>
 
                 {/* Copyright Bar */}
-                <div className="border-t border-white/10 pt-8 text-center text-xs text-neutral-500">
-                    <p>© {new Date().getFullYear()} Dr. Matteo Rossi - P.IVA 12345678901 - Tutti i diritti riservati</p>
+                <div className="text-sm text-neutral-500 mt-4">
+                    <p>© {new Date().getFullYear()} Dr. Mattia Borsani - Osteopata P.IVA: 12345678901 (Inserisci la tua reale) C.F.: BRSMTT... (Inserisci il tuo codice fiscale) Iscrizione ROI / Albo: (Se applicabile)</p>
+                    <div className="flex gap-4 mt-2">
+                        <Link href="/privacy-policy" className="underline hover:text-secondary">Privacy Policy</Link>
+                        <Link href="/termini-condizioni" className="underline hover:text-secondary">Termini e Condizioni</Link>
+                    </div>
                 </div>
             </div>
         </footer>

@@ -3,16 +3,17 @@
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { useRouter } from "next/navigation";
+import { useMemo } from "react";
 import {
     Clock, Loader2, AlertCircle, CheckCircle2,
     XCircle, Phone, Calendar as CalIcon, LogOut, Paperclip,
     FileText, MapPin, Ban, Lock, Unlock, Eye, X, Mail, Trash2,
-    ChevronLeft, ChevronRight, MessageSquare, Trophy
+    ChevronLeft, ChevronRight, MessageSquare, Trophy,BarChart3, TrendingUp, Users, Euro, Activity
 } from "lucide-react";
 import Link from "next/link";
 import {
     format, isFuture, parseISO, addMinutes, isSameDay,
-    startOfWeek, endOfWeek, eachDayOfInterval, addWeeks, subWeeks
+    startOfWeek, endOfWeek, eachDayOfInterval, addWeeks, subWeeks, startOfMonth, endOfMonth, isWithinInterval
 } from "date-fns";
 import { it } from "date-fns/locale";
 
@@ -58,7 +59,7 @@ export default function DashboardPage() {
     const [isAdmin, setIsAdmin] = useState(false);
 
     // STATI VISTA ADMIN
-    const [adminView, setAdminView] = useState<'list' | 'calendar'>('list');
+    const [adminView, setAdminView] = useState<'list' | 'calendar' | 'stats'>('list');
     const [currentWeekStart, setCurrentWeekStart] = useState<Date>(startOfWeek(new Date(), { weekStartsOn: 1 }));
     const [selectedBookingDetails, setSelectedBookingDetails] = useState<Booking | null>(null);
 
@@ -151,6 +152,33 @@ export default function DashboardPage() {
             return `${format(start, "HH:mm")} - ${format(end, "HH:mm")}`;
         } catch (e) { return startTime; }
     };
+    const stats = useMemo(() => {
+        const confirmed = bookings.filter(b => b.status === 'confermato');
+        const now = new Date();
+        const thisMonthBookings = confirmed.filter(b => isWithinInterval(parseISO(b.date), { start: startOfMonth(now), end: endOfMonth(now) }));
+
+        // Calcolo Fatturato
+        const totalRevenue = confirmed.reduce((acc, curr) => acc + (parseFloat(curr.price || "0") || 0), 0);
+
+        // Calcolo Servizi Popolari
+        const serviceCounts: Record<string, number> = {};
+        confirmed.forEach(b => { serviceCounts[b.service] = (serviceCounts[b.service] || 0) + 1; });
+        const topServices = Object.entries(serviceCounts)
+            .sort(([,a], [,b]) => b - a)
+            .slice(0, 4);
+
+        // Calcolo Pazienti Unici
+        const uniquePatients = new Set(confirmed.map(b => b.user_email)).size;
+
+        return {
+            totalBookings: confirmed.length,
+            totalRevenue,
+            thisMonthCount: thisMonthBookings.length,
+            uniquePatients,
+            topServices,
+            recent: confirmed.slice(-5).reverse() // Ultimi 5 confermati
+        };
+    }, [bookings]);
 
     const weekDays = eachDayOfInterval({
         start: currentWeekStart,
@@ -160,10 +188,20 @@ export default function DashboardPage() {
     if (loading) return <div className="min-h-screen flex items-center justify-center bg-stone-50"><Loader2 className="w-8 h-8 animate-spin text-primary" /></div>;
 
     // =====================================================================================
-    //  VISTA ADMIN (INVARIATA)
+    //  VISTA ADMIN
     // =====================================================================================
     if (isAdmin) {
         const pendingBookings = bookings.filter(b => b.status === 'pending' && isFuture(parseISO(b.date)));
+        // Calcoli Statistici
+        const totalBookings = bookings.filter(b => b.status === 'confermato').length;
+        const totalRevenue = bookings
+            .filter(b => b.status === 'confermato')
+            .reduce((acc, curr) => acc + (Number(curr.price) || 0), 0);
+        const uniquePatients = new Set(bookings.map(b => b.user_email)).size;
+        const bookingsThisMonth = bookings.filter(b =>
+            b.status === 'confermato' &&
+            new Date(b.date).getMonth() === new Date().getMonth()
+        ).length;
 
         return (
             <div className="min-h-screen bg-[#F0F4F8] p-4 md:p-8 relative">
@@ -171,9 +209,16 @@ export default function DashboardPage() {
                     <header className="flex flex-col md:flex-row justify-between items-center bg-white p-6 rounded-3xl shadow-sm gap-4">
                         <div><h1 className="text-2xl font-heading font-bold text-slate-800">Dashboard Osteopata 👨‍⚕️</h1></div>
                         <div className="flex items-center gap-3">
-                            <div className="bg-slate-100 p-1 rounded-full flex text-sm font-bold">
-                                <button onClick={() => setAdminView('list')} className={`px-4 py-2 rounded-full transition ${adminView === 'list' ? 'bg-white shadow text-slate-800' : 'text-slate-500 hover:text-slate-700'}`}>Lista</button>
-                                <button onClick={() => setAdminView('calendar')} className={`px-4 py-2 rounded-full transition ${adminView === 'calendar' ? 'bg-white shadow text-slate-800' : 'text-slate-500 hover:text-slate-700'}`}>Agenda Settimanale</button>
+                            <div className="bg-slate-100 p-1.5 rounded-full flex text-sm font-bold shadow-inner">
+                                <button onClick={() => setAdminView('list')} className={`px-4 py-2 rounded-full transition-all duration-300 flex items-center gap-2 ${adminView === 'list' ? 'bg-white shadow-md text-[#546E5F] scale-105' : 'text-slate-500 hover:text-slate-700'}`}>
+                                    <AlertCircle className="w-4 h-4" /> Lista
+                                </button>
+                                <button onClick={() => setAdminView('calendar')} className={`px-4 py-2 rounded-full transition-all duration-300 flex items-center gap-2 ${adminView === 'calendar' ? 'bg-white shadow-md text-[#546E5F] scale-105' : 'text-slate-500 hover:text-slate-700'}`}>
+                                    <CalIcon className="w-4 h-4" /> Agenda
+                                </button>
+                                <button onClick={() => setAdminView('stats')} className={`px-4 py-2 rounded-full transition-all duration-300 flex items-center gap-2 ${adminView === 'stats' ? 'bg-white shadow-md text-[#546E5F] scale-105' : 'text-slate-500 hover:text-slate-700'}`}>
+                                    <BarChart3 className="w-4 h-4" /> Statistiche
+                                </button>
                             </div>
                             <button onClick={handleLogout} className="flex items-center gap-2 bg-red-50 text-red-600 px-4 py-2 rounded-full font-bold hover:bg-red-100 ml-4"><LogOut className="w-4 h-4" /> Esci</button>
                         </div>
@@ -182,6 +227,24 @@ export default function DashboardPage() {
                     {adminView === 'list' && (
                         <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4">
                             <section>
+                                <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
+                                    <div className="bg-white p-4 rounded-2xl shadow-sm border border-slate-100">
+                                        <p className="text-xs font-bold text-slate-400 uppercase">Fatturato Totale</p>
+                                        <p className="text-2xl font-bold text-[#546E5F]">€{totalRevenue}</p>
+                                    </div>
+                                    <div className="bg-white p-4 rounded-2xl shadow-sm border border-slate-100">
+                                        <p className="text-xs font-bold text-slate-400 uppercase">Appuntamenti</p>
+                                        <p className="text-2xl font-bold text-slate-700">{totalBookings}</p>
+                                    </div>
+                                    <div className="bg-white p-4 rounded-2xl shadow-sm border border-slate-100">
+                                        <p className="text-xs font-bold text-slate-400 uppercase">Pazienti Unici</p>
+                                        <p className="text-2xl font-bold text-slate-700">{uniquePatients}</p>
+                                    </div>
+                                    <div className="bg-white p-4 rounded-2xl shadow-sm border border-slate-100">
+                                        <p className="text-xs font-bold text-slate-400 uppercase">Appuntamenti Questo Mese</p>
+                                        <p className="text-2xl font-bold text-slate-700">{bookingsThisMonth}</p>
+                                    </div>
+                                </div>
                                 <h2 className="text-xl font-bold text-slate-700 mb-4 flex items-center gap-2">{pendingBookings.length > 0 ? <AlertCircle className="w-6 h-6 text-amber-500" /> : <CheckCircle2 className="w-6 h-6 text-green-500" />} Richieste in attesa ({pendingBookings.length})</h2>
                                 {pendingBookings.length === 0 ? <div className="bg-white p-8 rounded-3xl border border-dashed border-slate-200 text-center text-slate-400">Nessuna nuova richiesta.</div> : (
                                     <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -265,7 +328,63 @@ export default function DashboardPage() {
                             </div>
                         </div>
                     )}
+
+                    {/* === VISTA 3: STATISTICHE === */}
+                    {adminView === 'stats' && (
+                        <div className="animate-in fade-in zoom-in-95 duration-300 space-y-6">
+
+                            {/* CARD KPI */}
+                            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                                <div className="bg-white p-6 rounded-3xl shadow-sm border border-slate-100 flex items-center justify-between group hover:border-[#546E5F]/30 transition">
+                                    <div><p className="text-xs font-bold text-slate-400 uppercase tracking-wider">Fatturato Totale</p><p className="text-3xl font-heading font-bold text-[#546E5F] mt-1">€{stats.totalRevenue}</p></div>
+                                    <div className="w-12 h-12 rounded-2xl bg-green-50 flex items-center justify-center text-[#546E5F] group-hover:scale-110 transition"><Euro className="w-6 h-6" /></div>
+                                </div>
+                                <div className="bg-white p-6 rounded-3xl shadow-sm border border-slate-100 flex items-center justify-between group hover:border-blue-200 transition">
+                                    <div><p className="text-xs font-bold text-slate-400 uppercase tracking-wider">Visite Totali</p><p className="text-3xl font-heading font-bold text-slate-700 mt-1">{stats.totalBookings}</p></div>
+                                    <div className="w-12 h-12 rounded-2xl bg-blue-50 flex items-center justify-center text-blue-500 group-hover:scale-110 transition"><Activity className="w-6 h-6" /></div>
+                                </div>
+                                <div className="bg-white p-6 rounded-3xl shadow-sm border border-slate-100 flex items-center justify-between group hover:border-purple-200 transition">
+                                    <div><p className="text-xs font-bold text-slate-400 uppercase tracking-wider">Pazienti Unici</p><p className="text-3xl font-heading font-bold text-slate-700 mt-1">{stats.uniquePatients}</p></div>
+                                    <div className="w-12 h-12 rounded-2xl bg-purple-50 flex items-center justify-center text-purple-500 group-hover:scale-110 transition"><Users className="w-6 h-6" /></div>
+                                </div>
+                                <div className="bg-white p-6 rounded-3xl shadow-sm border border-slate-100 flex items-center justify-between group hover:border-amber-200 transition">
+                                    <div><p className="text-xs font-bold text-slate-400 uppercase tracking-wider">Questo Mese</p><p className="text-3xl font-heading font-bold text-slate-700 mt-1">{stats.thisMonthCount}</p></div>
+                                    <div className="w-12 h-12 rounded-2xl bg-amber-50 flex items-center justify-center text-amber-500 group-hover:scale-110 transition"><TrendingUp className="w-6 h-6" /></div>
+                                </div>
+                            </div>
+
+                            {/* DETTAGLI GRIGLIA */}
+                            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                                {/* TOP SERVIZI */}
+                                <div className="bg-white p-6 rounded-3xl shadow-sm border border-slate-100 lg:col-span-2">
+                                    <h3 className="text-lg font-bold text-slate-700 mb-6 flex items-center gap-2"><BarChart3 className="w-5 h-5 text-[#546E5F]" /> Trattamenti più richiesti</h3>
+                                    <div className="space-y-4">
+                                        {stats.topServices.length > 0 ? stats.topServices.map(([service, count], index) => (
+                                            <div key={service} className="relative">
+                                                <div className="flex justify-between text-sm font-bold text-slate-700 mb-1 z-10 relative"><span>{index + 1}. {service}</span><span>{count} visite</span></div>
+                                                <div className="w-full h-3 bg-slate-50 rounded-full overflow-hidden"><div className="h-full bg-[#546E5F] rounded-full opacity-80" style={{ width: `${(count / stats.topServices[0][1]) * 100}%` }}></div></div>
+                                            </div>
+                                        )) : <p className="text-slate-400 italic">Dati insufficienti.</p>}
+                                    </div>
+                                </div>
+
+                                {/* ULTIMI APPUNTAMENTI */}
+                                <div className="bg-white p-6 rounded-3xl shadow-sm border border-slate-100">
+                                    <h3 className="text-lg font-bold text-slate-700 mb-6 flex items-center gap-2"><Clock className="w-5 h-5 text-blue-500" /> Ultime Conferme</h3>
+                                    <div className="space-y-4">
+                                        {stats.recent.length > 0 ? stats.recent.map(booking => (
+                                            <div key={booking.id} className="flex items-center gap-3 p-3 rounded-xl bg-slate-50 border border-slate-100">
+                                                <div className="w-10 h-10 rounded-full bg-white flex items-center justify-center text-sm font-bold text-[#546E5F] shadow-sm border border-slate-100">{booking.user_name.charAt(0)}</div>
+                                                <div className="overflow-hidden"><p className="font-bold text-slate-800 text-sm truncate">{booking.user_name}</p><p className="text-xs text-slate-500 truncate">{booking.service}</p></div>
+                                            </div>
+                                        )) : <p className="text-slate-400 italic">Nessun dato.</p>}
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    )}
                 </div>
+
                 {selectedBookingDetails && (
                     <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4 animate-in fade-in duration-200">
                         <div className="bg-white rounded-3xl shadow-2xl w-full max-w-lg overflow-hidden">
