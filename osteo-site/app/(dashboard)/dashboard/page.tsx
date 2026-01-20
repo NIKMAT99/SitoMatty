@@ -17,7 +17,7 @@ import {
 import { it } from "date-fns/locale";
 
 // ⚠️ TUA MAIL ADMIN
-const ADMIN_EMAIL = "nicolamatteucci99@gmail.com";
+const ADMIN_EMAIL = "mattiaborsani@gmail.com";
 
 // CONFIGURAZIONE ORARI
 const START_HOUR = 8;
