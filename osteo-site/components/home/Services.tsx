@@ -1,7 +1,7 @@
 import { ArrowRight, Heart, Activity, Sparkles } from "lucide-react";
 import Link from "next/link";
+import { BookingButton } from "@/components/ui/BookingButton"; // Importa il bottone
 
-// Dati aggiornati basati sulle tue immagini
 const services = [
     {
         category: "Massoterapia",
@@ -78,9 +78,9 @@ export function Services() {
 
                 {/* Header Sezione */}
                 <div className="text-center max-w-2xl mx-auto mb-16">
-          <span className="text-[#d6c0a0] font-bold tracking-widest text-sm uppercase mb-2 block">
-            Servizi
-          </span>
+                    <span className="text-[#d6c0a0] font-bold tracking-widest text-sm uppercase mb-2 block">
+                        Servizi
+                    </span>
                     <h2 className="font-heading text-4xl lg:text-5xl font-bold text-[#2C3E36] mb-6">
                         I Miei Trattamenti
                     </h2>
@@ -92,8 +92,7 @@ export function Services() {
                 {/* Griglia Card */}
                 <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8 mb-16">
                     {services.map((service, index) => (
-                        <Link
-                            href={`/booking?service=${encodeURIComponent(service.title)}&price=${service.priceValue}&duration=${service.durationValue}`} // <--- AGGIUNTO DURATION
+                        <div
                             key={index}
                             className="group block h-full"
                         >
@@ -106,7 +105,6 @@ export function Services() {
                                         alt={service.title}
                                         className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
                                     />
-                                    {/* Badge Categoria */}
                                     <div className="absolute top-4 left-4 bg-white/90 backdrop-blur-sm px-3 py-1 rounded-full text-xs font-bold text-[#5A5A5A] shadow-sm">
                                         {service.category}
                                     </div>
@@ -127,30 +125,31 @@ export function Services() {
 
                                     <div className="flex items-end justify-between border-t border-gray-100 pt-6 mt-auto">
                                         <div>
-                      <span className="block text-2xl font-bold text-[#546E5F]">
-                        {service.priceDisplay}
-                      </span>
+                                            <span className="block text-2xl font-bold text-[#546E5F]">
+                                                {service.priceDisplay}
+                                            </span>
                                             <span className="text-xs text-neutral-400 font-medium">
-                        {service.duration}
-                      </span>
+                                                {service.duration}
+                                            </span>
                                         </div>
-
-                                        <div className="flex items-center text-sm font-bold text-[#5A5A5A] group-hover:text-[#546E5F] transition-colors">
-                                            Prenota
-                                            <ArrowRight className="w-4 h-4 ml-1 transition-transform group-hover:translate-x-1" />
-                                        </div>
+                                        <BookingButton
+                                            serviceName={service.title}
+                                            price={service.priceValue}
+                                            duration={service.durationValue}
+                                            className="px-5 py-2 text-sm font-bold"
+                                        />
                                     </div>
                                 </div>
 
                             </div>
-                        </Link>
+                        </div>
                     ))}
                 </div>
 
                 {/* Bottone Finale */}
                 <div className="text-center">
                     <Link
-                        href="/#contatti" // O una pagina dedicata ai servizi se ne hai una
+                        href="/#contatti"
                         className="inline-flex items-center bg-[#546E5F] text-white font-medium py-4 px-8 rounded-full shadow-lg hover:bg-[#455a4e] hover:-translate-y-1 transition-all duration-300"
                     >
                         Vedi Tutti i Trattamenti

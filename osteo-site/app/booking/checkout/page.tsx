@@ -1,11 +1,11 @@
 "use client";
 
 import { useEffect, useState, Suspense } from "react";
-import { useSearchParams, useRouter } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import { format, parse } from "date-fns";
 import { it } from "date-fns/locale";
-import { ArrowLeft, Calendar, Clock, Send, ShieldCheck, User, Paperclip, FileText, Loader2 } from "lucide-react";
+import { ArrowLeft, Calendar, Clock, Send, User, Paperclip, FileText, Loader2, MapPin, Home } from "lucide-react";
 import Link from "next/link";
 
 function CheckoutContent() {
@@ -28,10 +28,10 @@ function CheckoutContent() {
     const [formData, setFormData] = useState({
         name: "",
         phone: "",
+        address: "", // NUOVO CAMPO
         notes: ""
     });
 
-    // STATO PER IL FILE
     const [file, setFile] = useState<File | null>(null);
 
     useEffect(() => {
@@ -54,42 +54,35 @@ function CheckoutContent() {
         setLoading(true);
         setErrorMsg("");
 
-        // VALIDAZIONE TELEFONO OBBLIGATORIO
+        // --- VALIDAZIONE ---
         if (!formData.phone || formData.phone.trim().length < 5) {
             setErrorMsg("Il numero di telefono è obbligatorio.");
-            setLoading(false);
-            return;
+            setLoading(false); return;
+        }
+        if (!formData.address || formData.address.trim().length < 5) {
+            setErrorMsg("L'indirizzo è obbligatorio.");
+            setLoading(false); return;
         }
 
         if (!user) {
             setErrorMsg("Devi essere loggato per confermare.");
-            setLoading(false);
-            return;
+            setLoading(false); return;
         }
 
-        // 1. CARICAMENTO FILE (Se presente)
+        // 1. CARICAMENTO FILE
         let uploadedFileUrl = null;
         if (file) {
             const fileExt = file.name.split('.').pop();
             const fileName = `${Date.now()}_${Math.random().toString(36).substr(2, 9)}.${fileExt}`;
             const filePath = `${user.id}/${fileName}`;
 
-            const { error: uploadError } = await supabase.storage
-                .from('attachments')
-                .upload(filePath, file);
-
+            const { error: uploadError } = await supabase.storage.from('attachments').upload(filePath, file);
             if (uploadError) {
                 console.error("Upload error:", uploadError);
-                setErrorMsg("Errore nel caricamento del file. Riprova o rimuovilo.");
-                setLoading(false);
-                return;
+                setErrorMsg("Errore nel caricamento del file.");
+                setLoading(false); return;
             }
-
-            // Ottieni URL pubblico
-            const { data: { publicUrl } } = supabase.storage
-                .from('attachments')
-                .getPublicUrl(filePath);
-
+            const { data: { publicUrl } } = supabase.storage.from('attachments').getPublicUrl(filePath);
             uploadedFileUrl = publicUrl;
         }
 
@@ -103,12 +96,11 @@ function CheckoutContent() {
             .single();
 
         if (existing) {
-            setErrorMsg("Orario non più disponibile. Scegline un altro.");
-            setLoading(false);
-            return;
+            setErrorMsg("Orario non più disponibile.");
+            setLoading(false); return;
         }
 
-        // 3. SALVATAGGIO NEL DB
+        // 3. SALVATAGGIO
         const { error } = await supabase.from('bookings').insert({
             date: dateParam,
             time: timeParam,
@@ -119,12 +111,13 @@ function CheckoutContent() {
             user_name: formData.name,
             notes: formData.notes,
             phone: formData.phone,
-            attachment_url: uploadedFileUrl, // Salviamo il link del file
+            user_address: formData.address, // SALVIAMO L'INDIRIZZO
+            attachment_url: uploadedFileUrl,
             status: 'pending'
         });
 
         if (error) {
-            setErrorMsg("Si è verificato un errore. Riprova.");
+            setErrorMsg("Errore nel salvataggio. Riprova.");
             setLoading(false);
         } else {
             setSuccess(true);
@@ -142,7 +135,7 @@ function CheckoutContent() {
                         <Send className="w-10 h-10 text-green-600" />
                     </div>
                     <h1 className="text-2xl font-heading font-bold text-secondary">Richiesta Inviata!</h1>
-                    <p className="text-neutral-600">Grazie {formData.name}, la tua richiesta è stata ricevuta. Riceverai conferma a breve.</p>
+                    <p className="text-neutral-600">Grazie {formData.name}, abbiamo ricevuto i tuoi dati e il tuo indirizzo. Ti confermeremo l'appuntamento a breve.</p>
                     <div className="pt-4">
                         <Link href="/dashboard" className="block w-full bg-[#546E5F] text-white py-3 rounded-xl font-bold hover:bg-[#455a4e] transition">Vai alla Dashboard</Link>
                     </div>
@@ -171,50 +164,45 @@ function CheckoutContent() {
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
 
+                    {/* COLONNA SINISTRA: FORM DATI */}
                     <div className="space-y-6">
                         <div className="bg-white p-6 rounded-3xl shadow-sm border border-neutral-200">
                             <h2 className="font-bold text-lg text-secondary mb-4 flex items-center gap-2">
                                 <User className="w-5 h-5 text-[#546E5F]" /> I tuoi Dati
                             </h2>
                             <form onSubmit={handleConfirm} className="space-y-4">
+
+                                {/* Nome */}
                                 <div>
                                     <label className="block text-xs font-bold text-neutral-500 uppercase mb-1">Nome e Cognome</label>
                                     <input type="text" required value={formData.name} onChange={(e) => setFormData({...formData, name: e.target.value})} className="w-full bg-stone-50 border border-neutral-200 rounded-xl p-3 outline-none focus:border-[#546E5F]" />
                                 </div>
 
-                                {/* TELEFONO OBBLIGATORIO */}
+                                {/* Telefono */}
                                 <div>
                                     <label className="block text-xs font-bold text-neutral-500 uppercase mb-1">Telefono (Obbligatorio)</label>
                                     <input type="tel" required value={formData.phone} onChange={(e) => setFormData({...formData, phone: e.target.value})} className="w-full bg-stone-50 border border-neutral-200 rounded-xl p-3 outline-none focus:border-[#546E5F]" placeholder="Es: 333 1234567" />
                                 </div>
 
+                                {/* Indirizzo */}
                                 <div>
-                                    <label className="block text-xs font-bold text-neutral-500 uppercase mb-1">Note (Opzionale)</label>
-                                    <textarea value={formData.notes} onChange={(e) => setFormData({...formData, notes: e.target.value})} className="w-full bg-stone-50 border border-neutral-200 rounded-xl p-3 h-24 resize-none outline-none focus:border-[#546E5F]" placeholder="Descrivi il tuo problema..." ></textarea>
+                                    <label className="block text-xs font-bold text-neutral-500 uppercase mb-1">Indirizzo di residenza (Obbligatorio)</label>
+                                    <input type="text" required value={formData.address} onChange={(e) => setFormData({...formData, address: e.target.value})} className="w-full bg-stone-50 border border-neutral-200 rounded-xl p-3 outline-none focus:border-[#546E5F]" placeholder="Via Roma 10, Milano" />
                                 </div>
 
-                                {/* UPLOAD FILE */}
+                                {/* Note */}
                                 <div>
-                                    <label className="block text-xs font-bold text-neutral-500 uppercase mb-1">Allega Referto o Foto (Opzionale)</label>
+                                    <label className="block text-xs font-bold text-neutral-500 uppercase mb-1">Descrizione Problema (Opzionale)</label>
+                                    <textarea value={formData.notes} onChange={(e) => setFormData({...formData, notes: e.target.value})} className="w-full bg-stone-50 border border-neutral-200 rounded-xl p-3 h-24 resize-none outline-none focus:border-[#546E5F]" placeholder="Descrivi qui il motivo della visita..." ></textarea>
+                                </div>
+
+                                {/* Upload */}
+                                <div>
+                                    <label className="block text-xs font-bold text-neutral-500 uppercase mb-1">Allega Referto (Opzionale)</label>
                                     <div className="relative border border-dashed border-neutral-300 bg-stone-50 rounded-xl p-4 hover:bg-stone-100 transition cursor-pointer">
-                                        <input
-                                            type="file"
-                                            accept="image/*,application/pdf"
-                                            onChange={(e) => setFile(e.target.files ? e.target.files[0] : null)}
-                                            className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
-                                        />
+                                        <input type="file" accept="image/*,application/pdf" onChange={(e) => setFile(e.target.files ? e.target.files[0] : null)} className="absolute inset-0 w-full h-full opacity-0 cursor-pointer" />
                                         <div className="flex flex-col items-center justify-center text-neutral-500 gap-2">
-                                            {file ? (
-                                                <>
-                                                    <FileText className="w-6 h-6 text-[#546E5F]" />
-                                                    <span className="text-sm font-medium text-[#546E5F]">{file.name}</span>
-                                                </>
-                                            ) : (
-                                                <>
-                                                    <Paperclip className="w-6 h-6" />
-                                                    <span className="text-xs">Clicca per caricare (PDF o Img)</span>
-                                                </>
-                                            )}
+                                            {file ? <><FileText className="w-6 h-6 text-[#546E5F]" /><span className="text-sm font-medium text-[#546E5F]">{file.name}</span></> : <><Paperclip className="w-6 h-6" /><span className="text-xs">Carica PDF o Foto</span></>}
                                         </div>
                                     </div>
                                 </div>
@@ -222,6 +210,7 @@ function CheckoutContent() {
                         </div>
                     </div>
 
+                    {/* COLONNA DESTRA: RIEPILOGO (Senza input note) */}
                     <div className="space-y-6">
                         <div className="bg-white p-8 rounded-3xl shadow-lg border border-[#EAE5D9] relative overflow-hidden">
                             <div className="absolute top-0 left-0 w-full h-2 bg-[#546E5F]"></div>
@@ -238,7 +227,7 @@ function CheckoutContent() {
                             <div className="mt-8">
                                 {errorMsg && <div className="mb-4 p-3 bg-red-50 text-red-600 text-sm rounded-lg border border-red-100">{errorMsg}</div>}
                                 <button onClick={handleConfirm} disabled={loading} className="w-full bg-[#546E5F] text-white py-4 rounded-xl font-bold shadow-lg hover:bg-[#435c4d] hover:-translate-y-1 transition-all disabled:opacity-70 flex items-center justify-center gap-2">
-                                    {loading ? <Loader2 className="w-5 h-5 animate-spin" /> : <>Invia Richiesta <Send className="w-5 h-5" /></>}
+                                    {loading ? <Loader2 className="w-5 h-5 animate-spin" /> : <>Conferma e Invia <Send className="w-5 h-5" /></>}
                                 </button>
                             </div>
                         </div>

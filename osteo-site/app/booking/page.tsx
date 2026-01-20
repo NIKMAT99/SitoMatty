@@ -10,7 +10,6 @@ import Link from "next/link";
 import { supabase } from "@/lib/supabase";
 
 // --- FUNZIONE GENERATRICE ORARI (15 min) ---
-// Questa funzione crea la lista dinamica: 09:00, 09:15, 09:30... fino alle 19:00
 function generateTimeSlots() {
     const slots = [];
     let currentTime = parse("09:00", "HH:mm", new Date());
@@ -24,7 +23,6 @@ function generateTimeSlots() {
     return slots;
 }
 
-// Creiamo la lista una volta sola
 const allTimeSlots = generateTimeSlots();
 
 function BookingContent() {
@@ -40,7 +38,6 @@ function BookingContent() {
     const [date, setDate] = useState<Date | undefined>(new Date());
     const [selectedTime, setSelectedTime] = useState<string | null>(null);
 
-    // Qui salviamo gli intervalli occupati (Start -> End)
     const [busyIntervals, setBusyIntervals] = useState<{start: Date, end: Date}[]>([]);
     const [isLoadingSlots, setIsLoadingSlots] = useState(false);
 
@@ -168,19 +165,6 @@ function BookingContent() {
                         </div>
                     </div>
 
-                    {/* Note */}
-                    <div className="bg-white p-6 rounded-3xl shadow-sm border border-neutral-200">
-                        <h2 className="text-lg font-heading font-bold text-secondary mb-4 flex items-center gap-2">
-                            <FileText className="w-5 h-5 text-primary" />
-                            3. Note (Opzionale)
-                        </h2>
-                        <div className="space-y-4">
-                <textarea
-                    className="w-full rounded-xl border border-neutral-200 p-3 text-sm focus:border-primary focus:ring-primary outline-none min-h-[100px] bg-stone-50"
-                    placeholder="Hai dolori specifici? Scrivilo qui..."
-                ></textarea>
-                        </div>
-                    </div>
                 </div>
 
                 {/* COLONNA DESTRA: Riepilogo */}
