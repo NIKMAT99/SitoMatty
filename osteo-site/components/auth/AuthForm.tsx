@@ -24,7 +24,6 @@ export function AuthForm({ view }: AuthFormProps) {
 
         try {
             if (view === "register") {
-                // --- LOGICA REGISTRAZIONE ---
                 const { data, error } = await supabase.auth.signUp({
                     email,
                     password,
@@ -32,12 +31,10 @@ export function AuthForm({ view }: AuthFormProps) {
 
                 if (error) throw error;
 
-                // Se la registrazione va a buon fine
                 alert("Account creato con successo! Ora puoi accedere.");
-                router.push("/login"); // Sposta l'utente al login
+                router.push("/login");
 
             } else {
-                // --- LOGICA LOGIN ---
                 const { error } = await supabase.auth.signInWithPassword({
                     email,
                     password,
@@ -45,12 +42,10 @@ export function AuthForm({ view }: AuthFormProps) {
 
                 if (error) throw error;
 
-                // Se il login va a buon fine
                 router.push("/dashboard");
                 router.refresh();
             }
         } catch (error: any) {
-            // Gestione errori pulita per l'utente
             if (error.message.includes("already registered")) {
                 setErrorMsg("Questa email è già in uso. Prova ad accedere.");
             } else if (error.message.includes("Invalid login")) {
@@ -105,7 +100,6 @@ export function AuthForm({ view }: AuthFormProps) {
                         </div>
                     </div>
 
-                    {/* Input Password */}
                     <div>
                         <label htmlFor="password" className="sr-only">Password</label>
                         <div className="relative">

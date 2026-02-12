@@ -6,10 +6,9 @@ export function About() {
             <div className="container mx-auto px-4 md:px-8">
                 <div className="flex flex-col lg:flex-row items-center gap-16">
 
-                    {/* COLONNA SINISTRA: Immagine e Badge */}
+                    {/* COLONNA SINISTRA*/}
                     <div className="lg:w-1/2 relative">
                         <div className="relative rounded-[2rem] overflow-hidden shadow-2xl">
-                            {/* Immagine del dottore (sostituibile) */}
                             <img
                                 src="https://images.unsplash.com/photo-1612349317150-e413f6a5b16d?ixlib=rb-4.0.3&auto=format&fit=crop&w=1000&q=80"
                                 alt="Dr. Matteo Rossi"
@@ -17,14 +16,13 @@ export function About() {
                             />
                         </div>
 
-                        {/* Badge "15+ Anni" fluttuante (angolo in basso a destra come foto) */}
                         <div className="absolute -bottom-6 -right-6 bg-[#546E5F] text-white p-8 rounded-[2rem] shadow-xl text-center max-w-[180px]">
                             <span className="block text-4xl font-bold mb-1">6+</span>
                             <span className="text-sm font-medium opacity-90">Anni di esperienza</span>
                         </div>
                     </div>
 
-                    {/* COLONNA DESTRA: Testo e Certificazioni */}
+                    {/* COLONNA DESTRA */}
                     <div className="lg:w-1/2 space-y-8">
                         <div>
               <span className="text-[#d6c0a0] font-bold tracking-widest text-sm uppercase mb-2 block">
@@ -47,7 +45,6 @@ export function About() {
                             </div>
                         </div>
 
-                        {/* Box Certificazioni (Stile beige chiaro come nell'immagine) */}
                         <div className="bg-[#F9F7F2] p-8 rounded-3xl mt-8 border border-[#EAE5D9]">
                             <h3 className="font-heading font-bold text-xl text-secondary mb-6">
                                 Formazione e Certificazioni

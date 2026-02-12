@@ -11,7 +11,6 @@ export function Navbar() {
     const [user, setUser] = useState<any>(null);
     const [loading, setLoading] = useState(true);
 
-    // LOGICA DI CONTROLLO UTENTE (Copia-incolla dello standard Supabase)
     useEffect(() => {
         async function checkUser() {
             const { data: { user } } = await supabase.auth.getUser();
@@ -34,12 +33,10 @@ export function Navbar() {
             <div className="container mx-auto px-4 md:px-8">
                 <div className="flex h-16 items-center justify-between">
 
-                    {/* LOGO */}
-                    <Link href="/" className="text-xl font-bold text-secondary">
++                    <Link href="/" className="text-xl font-bold text-secondary">
                         Dr. <span className="text-primary">Mattia Borsani</span>
                     </Link>
 
-                    {/* MENU DESKTOP */}
                     <div className="hidden md:flex items-center gap-8">
                         <Link href="/" className="text-sm font-medium text-neutral-600 hover:text-primary transition">
                             Home
@@ -51,13 +48,10 @@ export function Navbar() {
                             Chi Sono
                         </Link>
 
-                        {/* PULSANTE DINAMICO (Action Button) */}
                         <div className="flex items-center gap-4">
-                            {/* Mostra uno scheletro o nulla mentre carica */}
                             {loading ? (
                                 <div className="h-10 w-32 bg-gray-100 rounded-full animate-pulse"></div>
                             ) : user ? (
-                                // --- SE UTENTE LOGGATO: Tasto Area Personale ---
                                 <Link
                                     href="/dashboard"
                                     className="flex items-center gap-2 rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-primary-hover transition transform hover:-translate-y-0.5"
@@ -66,7 +60,6 @@ export function Navbar() {
                                     Area Personale
                                 </Link>
                             ) : (
-                                // --- SE VISITATORE: Tasto Accedi ---
                                 <Link
                                     href="/login"
                                     className="flex items-center gap-2 rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-primary-hover transition transform hover:-translate-y-0.5"
@@ -78,7 +71,6 @@ export function Navbar() {
                         </div>
                     </div>
 
-                    {/* BOTTONE MOBILE HAMBURGER */}
                     <button
                         className="md:hidden text-secondary"
                         onClick={() => setIsOpen(!isOpen)}
@@ -88,7 +80,6 @@ export function Navbar() {
                 </div>
             </div>
 
-            {/* MENU MOBILE */}
             {isOpen && (
                 <div className="md:hidden border-t border-neutral-100 bg-white p-4 shadow-lg absolute w-full left-0 flex flex-col space-y-4 animate-in slide-in-from-top-2">
                     <Link href="/" onClick={() => setIsOpen(false)} className="text-2xl font-heading font-bold text-secondary tracking-tight">
@@ -104,7 +95,6 @@ export function Navbar() {
 
                     <div className="h-px bg-neutral-100 my-2"></div>
 
-                    {/* PULSANTE MOBILE DINAMICO */}
                     {user ? (
                         <Link
                             href="/dashboard"

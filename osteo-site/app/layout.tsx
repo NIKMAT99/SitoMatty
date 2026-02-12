@@ -5,7 +5,6 @@ import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
 import {Metadata} from "next";
 
-// 2. Configura i font
 const playfair = Playfair_Display({ subsets: ["latin"], variable: "--font-heading" });
 const lato = Lato({ weight: ["400", "700"], subsets: ["latin"], variable: "--font-body" });
 
@@ -21,7 +20,6 @@ export default function RootLayout({
 }>) {
     return (
         <html lang="it">
-        {/* 3. Aggiungi le variabili dei font qui nel body */}
         <body className={cn(
             "min-h-screen bg-stone-50 font-body text-stone-800 antialiased",
             playfair.variable,

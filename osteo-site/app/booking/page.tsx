@@ -9,13 +9,12 @@ import { Clock, FileText, Check, AlertCircle, ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { supabase } from "@/lib/supabase";
 
-// --- FUNZIONE GENERATRICE ORARI (15 min) ---
+
 function generateTimeSlots() {
     const slots = [];
     let currentTime = parse("09:00", "HH:mm", new Date());
     const endTime = parse("19:00", "HH:mm", new Date());
 
-    // Continua finché non arriviamo all'orario di chiusura
     while (isBefore(currentTime, endTime)) {
         slots.push(format(currentTime, "HH:mm"));
         currentTime = addMinutes(currentTime, 15);
@@ -30,7 +29,6 @@ function BookingContent() {
     const serviceName = searchParams.get("service") || "Trattamento Generale";
     const servicePrice = searchParams.get("price") || "70";
 
-    // Durata servizio + 15 min pausa
     const serviceDuration = parseInt(searchParams.get("duration") || "60");
     const bufferTime = 15;
     const totalDurationNeeded = serviceDuration + bufferTime;
@@ -41,7 +39,6 @@ function BookingContent() {
     const [busyIntervals, setBusyIntervals] = useState<{start: Date, end: Date}[]>([]);
     const [isLoadingSlots, setIsLoadingSlots] = useState(false);
 
-    // 1. Scarica prenotazioni e calcola occupazione
     useEffect(() => {
         async function fetchBusySlots() {
             if (!date) return;
@@ -73,7 +70,6 @@ function BookingContent() {
         fetchBusySlots();
     }, [date]);
 
-    // 2. Controlla se uno slot specifico è libero
     const isSlotAvailable = (timeStr: string) => {
         if (!date) return false;
 
@@ -82,12 +78,11 @@ function BookingContent() {
         const potentialEnd = addMinutes(potentialStart, totalDurationNeeded);
 
         for (const interval of busyIntervals) {
-            // Logica sovrapposizione: (StartA < EndB) e (EndA > StartB)
             if (potentialStart < interval.end && potentialEnd > interval.start) {
-                return false; // Occupato
+                return false;
             }
         }
-        return true; // Libero
+        return true;
     };
 
     const dateStrForUrl = date ? format(date, "yyyy-MM-dd") : "";
@@ -112,7 +107,6 @@ function BookingContent() {
                 {/* COLONNA SINISTRA */}
                 <div className="lg:col-span-2 space-y-6">
 
-                    {/* Selezione Data */}
                     <div className="bg-white p-6 rounded-3xl shadow-sm border border-neutral-200">
                         <h2 className="text-lg font-heading font-bold text-secondary mb-4 flex items-center gap-2">
                             <Clock className="w-5 h-5 text-primary" />
@@ -129,14 +123,12 @@ function BookingContent() {
                         </div>
                     </div>
 
-                    {/* Selezione Orario (SCROLLABLE e FITTO) */}
                     <div className={`bg-white p-6 rounded-3xl shadow-sm border border-neutral-200 transition-all ${!date ? 'opacity-50 pointer-events-none' : ''}`}>
                         <h2 className="text-lg font-heading font-bold text-secondary mb-4 flex items-center gap-2">
                             2. Scegli un Orario di Inizio
                             {isLoadingSlots && <span className="text-xs text-primary animate-pulse ml-2">Calcolo disponibilità...</span>}
                         </h2>
 
-                        {/* Griglia più fitta e con scroll per gestire tanti orari */}
                         <div className="grid grid-cols-4 sm:grid-cols-5 md:grid-cols-6 gap-2 max-h-80 overflow-y-auto pr-2 custom-scrollbar">
                             {allTimeSlots.map((time) => {
                                 const available = isSlotAvailable(time);
@@ -167,7 +159,7 @@ function BookingContent() {
 
                 </div>
 
-                {/* COLONNA DESTRA: Riepilogo */}
+                {/* COLONNA DESTRA */}
                 <div className="lg:col-span-1">
                     <div className="sticky top-24 bg-white p-6 rounded-3xl shadow-lg border border-neutral-100">
                         <h3 className="text-xl font-heading font-bold text-secondary mb-6">Riepilogo</h3>
@@ -231,7 +223,6 @@ function BookingContent() {
     );
 }
 
-// Export predefinito con Suspense per evitare errori di build
 export default function BookingPage() {
     return (
         <div className="min-h-screen bg-stone-50 py-12 px-4 sm:px-6 lg:px-8">

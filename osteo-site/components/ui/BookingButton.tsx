@@ -19,17 +19,13 @@ export function BookingButton({ serviceName, price, duration, className }: Booki
     const handleClick = async () => {
         setLoading(true);
 
-        // 1. Controlla Login
         const { data: { user } } = await supabase.auth.getUser();
 
-        // 2. Costruisci l'URL completo
         const targetUrl = `/booking?service=${encodeURIComponent(serviceName)}&price=${price}&duration=${duration}`;
 
         if (user) {
-            // Se loggato -> Vai al checkout
             router.push(targetUrl);
         } else {
-            // Se NON loggato -> Vai al login
             router.push("/login");
         }
     };

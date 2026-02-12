@@ -76,7 +76,6 @@ export function Services() {
         <section id="servizi" className="py-24 bg-[#F8F5F0] scroll-mt-20">
             <div className="container mx-auto px-4 md:px-8">
 
-                {/* Header Sezione */}
                 <div className="text-center max-w-2xl mx-auto mb-16">
                     <span className="text-[#d6c0a0] font-bold tracking-widest text-sm uppercase mb-2 block">
                         Servizi
@@ -89,7 +88,6 @@ export function Services() {
                     </p>
                 </div>
 
-                {/* Griglia Card */}
                 <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8 mb-16">
                     {services.map((service, index) => (
                         <div
@@ -98,7 +96,6 @@ export function Services() {
                         >
                             <div className="h-full bg-white rounded-3xl overflow-hidden border border-gray-100 shadow-sm hover:shadow-xl transition-all duration-300 flex flex-col hover:-translate-y-1">
 
-                                {/* Immagine con Badge */}
                                 <div className="relative h-64 overflow-hidden">
                                     <img
                                         src={service.image}
@@ -110,7 +107,6 @@ export function Services() {
                                     </div>
                                 </div>
 
-                                {/* Contenuto Card */}
                                 <div className="p-8 flex flex-col flex-1">
                                     <div className="flex justify-between items-start mb-4">
                                         <h3 className="font-heading text-xl font-bold text-[#2C3E36] group-hover:text-[#546E5F] transition-colors">
@@ -146,7 +142,6 @@ export function Services() {
                     ))}
                 </div>
 
-                {/* Bottone Finale */}
                 <div className="text-center">
                     <Link
                         href="/#contatti"

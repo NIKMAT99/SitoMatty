@@ -1,5 +1,5 @@
 /** @type {import('next').NextConfig} */
-const nextConfig: any = {  // <--- Aggiunto ": any" per zittire l'errore
+const nextConfig: any = {
   eslint: {
     ignoreDuringBuilds: true,
   },

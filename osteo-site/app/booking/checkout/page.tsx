@@ -29,7 +29,7 @@ function CheckoutContent() {
     const [formData, setFormData] = useState({
         name: "",
         phone: "",
-        address: "", // NUOVO CAMPO
+        address: "",
         notes: ""
     });
 
@@ -55,7 +55,6 @@ function CheckoutContent() {
         setLoading(true);
         setErrorMsg("");
 
-        // --- VALIDAZIONE ---
         if (!privacyAccepted) {
             setErrorMsg("Devi accettare la Privacy Policy per inviare dati sanitari.");
             setLoading(false);
@@ -75,7 +74,6 @@ function CheckoutContent() {
             setLoading(false); return;
         }
 
-        // 1. CARICAMENTO FILE
         let uploadedFileUrl = null;
         if (file) {
             const fileExt = file.name.split('.').pop();
@@ -92,7 +90,6 @@ function CheckoutContent() {
             uploadedFileUrl = publicUrl;
         }
 
-        // 2. CONTROLLO DISPONIBILITÀ
         const { data: existing } = await supabase
             .from('bookings')
             .select('*')
@@ -106,7 +103,6 @@ function CheckoutContent() {
             setLoading(false); return;
         }
 
-        // 3. SALVATAGGIO
         const { error } = await supabase.from('bookings').insert({
             date: dateParam,
             time: timeParam,
@@ -170,7 +166,7 @@ function CheckoutContent() {
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
 
-                    {/* COLONNA SINISTRA: FORM DATI */}
+                    {/* COLONNA SINISTRA*/}
                     <div className="space-y-6">
                         <div className="bg-white p-6 rounded-3xl shadow-sm border border-neutral-200">
                             <h2 className="font-bold text-lg text-secondary mb-4 flex items-center gap-2">
@@ -178,31 +174,26 @@ function CheckoutContent() {
                             </h2>
                             <form onSubmit={handleConfirm} className="space-y-4">
 
-                                {/* Nome */}
                                 <div>
                                     <label className="block text-xs font-bold text-neutral-500 uppercase mb-1">Nome e Cognome</label>
                                     <input type="text" required value={formData.name} onChange={(e) => setFormData({...formData, name: e.target.value})} className="w-full bg-stone-50 border border-neutral-200 rounded-xl p-3 outline-none focus:border-[#546E5F]" />
                                 </div>
 
-                                {/* Telefono */}
                                 <div>
                                     <label className="block text-xs font-bold text-neutral-500 uppercase mb-1">Telefono (Obbligatorio)</label>
                                     <input type="tel" required value={formData.phone} onChange={(e) => setFormData({...formData, phone: e.target.value})} className="w-full bg-stone-50 border border-neutral-200 rounded-xl p-3 outline-none focus:border-[#546E5F]" placeholder="Es: 333 1234567" />
                                 </div>
 
-                                {/* Indirizzo */}
                                 <div>
                                     <label className="block text-xs font-bold text-neutral-500 uppercase mb-1">Indirizzo di residenza (Obbligatorio)</label>
                                     <input type="text" required value={formData.address} onChange={(e) => setFormData({...formData, address: e.target.value})} className="w-full bg-stone-50 border border-neutral-200 rounded-xl p-3 outline-none focus:border-[#546E5F]" placeholder="Via Roma 10, Milano" />
                                 </div>
 
-                                {/* Note */}
                                 <div>
                                     <label className="block text-xs font-bold text-neutral-500 uppercase mb-1">Descrizione Problema (Opzionale)</label>
                                     <textarea value={formData.notes} onChange={(e) => setFormData({...formData, notes: e.target.value})} className="w-full bg-stone-50 border border-neutral-200 rounded-xl p-3 h-24 resize-none outline-none focus:border-[#546E5F]" placeholder="Descrivi qui il motivo della visita..." ></textarea>
                                 </div>
 
-                                {/* Upload */}
                                 <div>
                                     <label className="block text-xs font-bold text-neutral-500 uppercase mb-1">Allega Referto (Opzionale)</label>
                                     <div className="relative border border-dashed border-neutral-300 bg-stone-50 rounded-xl p-4 hover:bg-stone-100 transition cursor-pointer">
@@ -216,7 +207,7 @@ function CheckoutContent() {
                         </div>
                     </div>
 
-                    {/* COLONNA DESTRA: RIEPILOGO (Senza input note) */}
+                    {/* COLONNA DESTRA*/}
                     <div className="space-y-6">
                         <div className="bg-white p-8 rounded-3xl shadow-lg border border-[#EAE5D9] relative overflow-hidden">
                             <div className="absolute top-0 left-0 w-full h-2 bg-[#546E5F]"></div>

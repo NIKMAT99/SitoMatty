@@ -9,29 +9,27 @@ const config: Config = {
     theme: {
         extend: {
             fontFamily: {
-                // Definiamo i nuovi font
                 heading: ["var(--font-heading)", "serif"],
                 body: ["var(--font-body)", "sans-serif"],
             },
             colors: {
-                // Palette "Holistic Health"
                 primary: {
-                    DEFAULT: "#4a6741", // Verde Salvia scuro (bottoni, icone)
-                    hover: "#3a5233",   // Verde più scuro per hover
-                    light: "#e8ede6",   // Verde chiarissimo per sfondi box
+                    DEFAULT: "#4a6741",
+                    hover: "#3a5233",
+                    light: "#e8ede6",
                 },
                 secondary: {
-                    DEFAULT: "#2d2a26", // Grigio caldo scuro (testi principali)
+                    DEFAULT: "#2d2a26",
                 },
                 accent: {
-                    DEFAULT: "#d6c0a0", // Color Sabbia/Oro (dettagli)
+                    DEFAULT: "#d6c0a0",
                 },
                 neutral: {
-                    50: "#fafaf9",  // Stone 50 (Sfondo pagina molto caldo)
-                    100: "#f5f5f4", // Stone 100
-                    200: "#e7e5e4", // Stone 200 (Bordi)
-                    600: "#57534e", // Stone 600 (Testi secondari)
-                    900: "#1c1917", // Stone 900
+                    50: "#fafaf9",
+                    100: "#f5f5f4",
+                    200: "#e7e5e4",
+                    600: "#57534e",
+                    900: "#1c1917",
                 }
             },
             backgroundImage: {

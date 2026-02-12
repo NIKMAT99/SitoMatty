@@ -17,7 +17,6 @@ import {
 } from "date-fns";
 import { it } from "date-fns/locale";
 
-// ⚠️ TUA MAIL ADMIN
 const ADMIN_EMAIL = "mattiaborsani@gmail.com";
 
 // CONFIGURAZIONE ORARI
@@ -90,7 +89,7 @@ export default function DashboardPage() {
         fetchData();
     }, [router]);
 
-    // --- AZIONI ---
+    //AZIONI
     const handleStatusUpdate = async (id: number, newStatus: string) => {
         setBookings(prev => prev.map(b => b.id === id ? { ...b, status: newStatus } : b));
         await supabase.from('bookings').update({ status: newStatus }).eq('id', id);
@@ -106,7 +105,7 @@ export default function DashboardPage() {
         if (selectedBookingDetails?.id === id) setSelectedBookingDetails(null);
     };
 
-    // --- LOGICA BLOCCO ---
+    // LOGICA BLOCCO
     const handleBlockSlot = async (date: Date, time: string) => {
         if (!confirm(`Vuoi bloccare l'orario ${time} del ${format(date, 'd MMM')}?`)) return;
         const dateStr = format(date, 'yyyy-MM-dd');
@@ -152,22 +151,20 @@ export default function DashboardPage() {
             return `${format(start, "HH:mm")} - ${format(end, "HH:mm")}`;
         } catch (e) { return startTime; }
     };
+    //Statistiche
     const stats = useMemo(() => {
         const confirmed = bookings.filter(b => b.status === 'confermato');
         const now = new Date();
         const thisMonthBookings = confirmed.filter(b => isWithinInterval(parseISO(b.date), { start: startOfMonth(now), end: endOfMonth(now) }));
 
-        // Calcolo Fatturato
         const totalRevenue = confirmed.reduce((acc, curr) => acc + (parseFloat(curr.price || "0") || 0), 0);
 
-        // Calcolo Servizi Popolari
         const serviceCounts: Record<string, number> = {};
         confirmed.forEach(b => { serviceCounts[b.service] = (serviceCounts[b.service] || 0) + 1; });
         const topServices = Object.entries(serviceCounts)
             .sort(([,a], [,b]) => b - a)
             .slice(0, 4);
 
-        // Calcolo Pazienti Unici
         const uniquePatients = new Set(confirmed.map(b => b.user_email)).size;
 
         return {
@@ -187,12 +184,10 @@ export default function DashboardPage() {
 
     if (loading) return <div className="min-h-screen flex items-center justify-center bg-stone-50"><Loader2 className="w-8 h-8 animate-spin text-primary" /></div>;
 
-    // =====================================================================================
     //  VISTA ADMIN
-    // =====================================================================================
+
     if (isAdmin) {
         const pendingBookings = bookings.filter(b => b.status === 'pending' && isFuture(parseISO(b.date)));
-        // Calcoli Statistici
         const totalBookings = bookings.filter(b => b.status === 'confermato').length;
         const totalRevenue = bookings
             .filter(b => b.status === 'confermato')
@@ -329,7 +324,6 @@ export default function DashboardPage() {
                         </div>
                     )}
 
-                    {/* === VISTA 3: STATISTICHE === */}
                     {adminView === 'stats' && (
                         <div className="animate-in fade-in zoom-in-95 duration-300 space-y-6">
 
@@ -417,13 +411,8 @@ export default function DashboardPage() {
         );
     }
 
-    // =====================================================================================
-    //  VISTA PAZIENTE AGGIORNATA
-    // =====================================================================================
+    //  VISTA PAZIENTE
 
-    // Dividiamo le prenotazioni in:
-    // 1. Future (non cancellate) -> ordinate per data
-    // 2. Passate (confermate) -> per lo storico e i progressi
     const futureBookings = bookings.filter(b => isFuture(parseISO(b.date)) && b.status !== 'cancellato');
     const pastConfirmedBookings = bookings.filter(b => !isFuture(parseISO(b.date)) && b.status === 'confermato');
 
@@ -433,7 +422,6 @@ export default function DashboardPage() {
     return (
         <div className="min-h-screen bg-stone-50">
 
-            {/* Header Verde Curvo */}
             <div className="bg-[#546E5F] pb-32 pt-12 px-4 md:px-8 rounded-b-[2.5rem]">
                 <div className="max-w-6xl mx-auto flex justify-between items-start text-white">
                     <div>
@@ -448,7 +436,6 @@ export default function DashboardPage() {
                 </div>
             </div>
 
-            {/* Contenuto Principale */}
             <div className="max-w-6xl mx-auto px-4 md:px-8 -mt-20 pb-12">
                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
 
@@ -457,7 +444,6 @@ export default function DashboardPage() {
 
                         {nextBooking ? (
                             <>
-                                {/* Card Principale (Prossimo Appuntamento) */}
                                 <div className="bg-white rounded-3xl p-8 shadow-sm border border-neutral-100 animate-in fade-in slide-in-from-bottom-4">
                                     <div className="flex justify-between items-start mb-6">
                                         <div>
@@ -498,7 +484,6 @@ export default function DashboardPage() {
                                     </Link>
                                 </div>
 
-                                {/* Altri Appuntamenti Futuri (Lista) */}
                                 {otherFutureBookings.length > 0 && (
                                     <div className="space-y-4">
                                         <h3 className="font-bold text-slate-700 ml-1">Altri appuntamenti in programma</h3>
@@ -530,7 +515,6 @@ export default function DashboardPage() {
                             </div>
                         )}
 
-                        {/* Storico Visite (Semmpre visibile se ci sono visite passate) */}
                         {pastConfirmedBookings.length > 0 && (
                             <div className="pt-8 border-t border-neutral-200">
                                 <h3 className="font-bold text-slate-700 mb-4 ml-1">Storico Visite</h3>
@@ -567,7 +551,6 @@ export default function DashboardPage() {
                             </div>
                         </div>
 
-                        {/* Progressi (Conta solo le visite passate e confermate) */}
                         <div className="bg-[#8fa398] rounded-3xl p-8 text-white relative overflow-hidden">
                             <div className="relative z-10">
                                 <h3 className="font-medium opacity-90 mb-6">I tuoi Progressi</h3>
